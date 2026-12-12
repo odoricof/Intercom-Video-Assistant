@@ -59,9 +59,8 @@ async def async_resolve_playback_url(
     http(s) URL afterwards (a filesystem path, ``file:`` ...) is refused so a
     caller cannot make ffmpeg read arbitrary files on the host.
 
-    Every place that hands caller-supplied media to ffmpeg (IVR
-    ``audio_file``, Assist tone media, ``media_player.play_media``) goes
-    through here.
+    Media played into the call (``media_player.play_media``) goes through
+    here before it reaches ffmpeg.
 
     Raises ``ValueError`` when the media cannot be used
     (``MediaSourceResolveError`` when a media-source ID does not resolve).

@@ -26,14 +26,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.service import async_extract_config_entry_ids
 
-from .assist import AssistBridge
-from .assist_gate import (
-    REASON_NOT_ALLOWED,
-    PinCollector,
-    caller_is_allowed,
-    take_pin_digit,
-)
-from .assist_user import ensure_assist_user, remove_assist_user
+from .assist_user import remove_assist_user
 from .call_notify import CallNotifier
 from .const import (
     CONF_CALLER_ID,
@@ -55,7 +48,6 @@ from .const import (
     DEFAULT_MEDIA_TIMEOUT,
     DEFAULT_MAX_CALL_DURATION,
     DOMAIN,
-    EVENT_SIP_ASSIST_REJECTED,
     EVENT_SIP_CALL_CONNECTED,
     EVENT_SIP_CALL_ENDED,
     EVENT_SIP_DTMF_DIGIT,
@@ -67,15 +59,10 @@ from .const import (
     EVENT_SIP_STATE_CHANGED,
     LOGGER,
 )
-from .helpers import (
-    async_resolve_playback_url,
-    get_ffmpeg_bin,
-    media_dir_source_hint,
-)
-from .ivr import ASSIST_OPTION_FIELDS, IvrSession
 from .recording import (
     close_recorder_slot,
     default_recording_dir,
+    is_video_recording,
     RecordingPathError,
     validate_recording_target,
 )
@@ -84,7 +71,6 @@ from .repairs import (
     register_auth_issue_id,
     should_open_auth_repair,
 )
-from .sip_client.audio import FfmpegAudioSource
 from .sip_client.sip_client import SipCallbacks, SipClient, SipConfig, SipState
 from .sip_client.trace import mask_number
 from .websocket_api import async_register_webrtc
@@ -108,18 +94,12 @@ def _fire_recording_stopped(hass: HomeAssistant, entry_id: str, data: dict) -> N
     )
 
 
-def _fire_assist_rejected(
-    hass: HomeAssistant, entry_id: str, data: dict, caller: str, reason: str
-) -> None:
-    extra = {"caller": caller, "reason": reason}
-    payload = {"sip_account": data["config"].username, **extra}
-    device_id = _sip_device_id(hass, entry_id)
-    if device_id:
-        payload["device_id"] = device_id
-    hass.bus.async_fire(EVENT_SIP_ASSIST_REJECTED, payload)
-    async_dispatcher_send(
-        hass, f"{DOMAIN}_event_{entry_id}", EVENT_SIP_ASSIST_REJECTED, extra
-    )
+def _detach_recorder(client: SipClient, recorder: Any) -> None:
+    """Stop feeding a recorder with the call audio and video."""
+    client.remove_sink(recorder)
+    on_video = getattr(recorder, "on_video", None)
+    if on_video is not None:
+        client.remove_video_sink(on_video)
 
 
 def _sip_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
@@ -207,12 +187,7 @@ async def async_refresh_contacts(
 SERVICE_DIAL_SCHEMA = cv.make_entity_service_schema(
     {
         vol.Required("number"): cv.string,
-        vol.Optional("menu"): cv.match_all,
         vol.Optional("ring_timeout"): cv.positive_int,
-        vol.Optional("message"): cv.string,
-        vol.Optional("tts_engine"): cv.string,
-        vol.Optional("language"): cv.string,
-        vol.Optional("tts_options"): cv.match_all,
     }
 )
 
@@ -222,15 +197,7 @@ SERVICE_HANGUP_SCHEMA = cv.make_entity_service_schema(
     }
 )
 
-SERVICE_ANSWER_SCHEMA = cv.make_entity_service_schema(
-    {
-        vol.Optional("menu"): cv.match_all,
-        vol.Optional("message"): cv.string,
-        vol.Optional("tts_engine"): cv.string,
-        vol.Optional("language"): cv.string,
-        vol.Optional("tts_options"): cv.match_all,
-    }
-)
+SERVICE_ANSWER_SCHEMA = cv.make_entity_service_schema({})
 
 SERVICE_SEND_DTMF_SCHEMA = cv.make_entity_service_schema(
     {
@@ -245,17 +212,6 @@ SERVICE_RECORDING_SCHEMA = cv.make_entity_service_schema(
 )
 
 SERVICE_GENERIC_SCHEMA = cv.make_entity_service_schema({})
-
-SERVICE_ASSIST_SCHEMA = cv.make_entity_service_schema(
-    {
-        # Tuning options live in ivr.py so the IVR ``assist:`` mapping is
-        # validated with exactly the same rules.
-        **ASSIST_OPTION_FIELDS,
-        vol.Optional("allowed_callers"): vol.All(cv.ensure_list, [cv.string]),
-        vol.Optional("contacts_only"): cv.boolean,
-        vol.Optional("pin"): cv.string,
-    }
-)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -295,7 +251,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "sip_contacts.json could not be parsed; starting without contacts"
         )
         contacts = {}
-    assist_user_id = await ensure_assist_user(hass, entry)
+    # Older versions created a system user for the phone-line Assist.
+    await remove_assist_user(hass, entry)
 
     entry.runtime_data = {
         "client": None,
@@ -312,7 +269,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "last_registered_at": None,
         "contacts": contacts,
         "call_number": "",
-        "pin_collector": None,
     }
 
     await async_register_webrtc(hass)
@@ -323,10 +279,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(
         async_track_time_interval(hass, refresh_contacts, CONTACT_REFRESH_INTERVAL)
     )
-
-    # Active session state helpers
-    ivr_session: IvrSession | None = None
-    assist_bridge: AssistBridge | None = None
 
     def fire_sip_event(
         event_type: str, extra_data: dict[str, Any] | None = None
@@ -454,18 +406,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         fire_sip_event(EVENT_SIP_CALL_CONNECTED)
         # Answered (here or elsewhere): remove the notification from the phones.
         hass.async_create_task(notifier.async_clear())
-        nonlocal ivr_session
-        if ivr_session is not None:
-            # Trigger IVR menu execution
-            hass.async_create_task(ivr_session.start())
 
     @callback
     def on_call_ended(reason: str = "local") -> None:
         LOGGER.info("[%s] Call ended (%s)", sip_config.username, reason)
-        collector = entry.runtime_data.get("pin_collector")
-        if collector is not None:
-            collector.fail()
-            entry.runtime_data["pin_collector"] = None
 
         # Save to call history log
         start_time = entry.runtime_data.get("call_start_time")
@@ -508,13 +452,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         fire_sip_event(EVENT_SIP_CALL_ENDED, {"reason": reason})
         hass.async_create_task(notifier.async_clear())
-        nonlocal ivr_session, assist_bridge
-        if ivr_session is not None:
-            ivr_session.close()
-            ivr_session = None
-        if assist_bridge is not None:
-            assist_bridge.close()
-            assist_bridge = None
         recorder = close_recorder_slot(entry.runtime_data)
         client.clear_sinks()
         if recorder is not None:
@@ -529,48 +466,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     @callback
     def on_dtmf(digit: str) -> None:
-        collector = entry.runtime_data.get("pin_collector")
-        if take_pin_digit(collector, digit):
-            return
         LOGGER.debug("[%s] DTMF digit received: %s", sip_config.username, digit)
         fire_sip_event(EVENT_SIP_DTMF_DIGIT, {"digit": digit})
-        nonlocal ivr_session
-        if ivr_session is not None:
-            hass.async_create_task(ivr_session.handle_dtmf(digit))
 
     @callback
     def on_playback_done() -> None:
         LOGGER.debug("[%s] Audio playback done", sip_config.username)
         fire_sip_event(EVENT_SIP_PLAYBACK_DONE)
-        nonlocal ivr_session, assist_bridge
-        if ivr_session is not None:
-            ivr_session.on_playback_done()
-        if assist_bridge is not None:
-            assist_bridge.on_playback_done()
 
     @callback
     def on_playback_error(reason: str) -> None:
         LOGGER.warning("[%s] Audio playback failed: %s", sip_config.username, reason)
         # Fire playback_done with an ``error`` so automations that wait for it
-        # (answer -> speak -> hang up) do not leave the call open; IVR moves on
-        # to its post_action / input and Assist to its next turn.
+        # (answer -> speak -> hang up) do not leave the call open.
         fire_sip_event(EVENT_SIP_PLAYBACK_DONE, {"error": reason})
-        nonlocal ivr_session, assist_bridge
-        if ivr_session is not None:
-            ivr_session.on_playback_done()
-        if assist_bridge is not None:
-            assist_bridge.on_playback_done()
 
     @callback
     def on_codec_change(codec) -> None:
-        nonlocal assist_bridge
-        if assist_bridge is not None:
-            assist_bridge.sample_rate = codec.sample_rate
         recorder = entry.runtime_data.get("recorder")
         if recorder is not None:
             LOGGER.warning(
                 "[%s] Codec changed to %s (%s Hz) while recording; "
-                "the WAV header keeps the rate from when recording started",
+                "the recording keeps the rate from when it started",
                 sip_config.username,
                 codec.name,
                 codec.sample_rate,
@@ -625,142 +542,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, shutdown)
     )
 
-    # Helper function to play a message via TTS
-    async def play_message_internal(
-        message: str,
-        language: str | None = None,
-        engine: str | None = None,
-        options: dict[str, Any] | None = None,
-    ) -> None:
-        from homeassistant.components.tts import async_get_media_source_audio
-        from homeassistant.components.tts.media_source import generate_media_source_id
-
-        try:
-            media_source_id = generate_media_source_id(
-                hass, message, engine=engine, language=language, options=options
-            )
-            _, data = await async_get_media_source_audio(hass, media_source_id)
-            source = FfmpegAudioSource(data=data, ffmpeg_bin=get_ffmpeg_bin(hass))
-            client.play_source(source)
-        except Exception as err:
-            LOGGER.error("Failed to generate and play TTS: %s", err)
-
-    # Helper function to play an IVR ``audio_file`` (media-source ID or URL).
-    # The menu comes from service data, so resolve it the same way as the
-    # media_player's play_media instead of handing ffmpeg a raw path.
-    async def play_audio_file_internal(audio_file: str) -> None:
-        # A host path such as ``/media/x.mp3`` is taken as an HA-relative URL
-        # and does not reach the file; point at the media-source ID instead.
-        hint = media_dir_source_hint(hass.config.media_dirs, str(audio_file))
-        if hint:
-            LOGGER.warning(
-                "IVR audio_file %s looks like a host path inside a media "
-                "directory; host paths are not played, use %s instead",
-                audio_file,
-                hint,
-            )
-        try:
-            url = await async_resolve_playback_url(hass, audio_file)
-        except ValueError as err:
-            LOGGER.error("IVR audio_file not played: %s", err)
-            return
-        # A prepared HA URL may carry an authSig. Never put it in the log.
-        LOGGER.debug("IVR playing audio file %s", url.partition("?")[0])
-        try:
-            source = FfmpegAudioSource(url=url, ffmpeg_bin=get_ffmpeg_bin(hass))
-            client.play_source(source)
-        except Exception as err:
-            LOGGER.error("Failed to play audio file: %s", err)
-
-    # Helper function to trigger Assist bridge
-    async def trigger_assist_internal(
-        pipeline_id: str | None = None,
-        conversation_id: str | None = None,
-        initial_prompt: str | None = None,
-        system_prompt: str | None = None,
-        max_turns: int = 0,
-        max_silent_turns: int = 2,
-        barge_in: bool = False,
-        silence_seconds: float | None = None,
-        noise_suppression: int = 0,
-        turn_tone: bool = False,
-        turn_tone_media: str | None = None,
-        processing_tone: bool = False,
-        processing_tone_media: str | None = None,
-        hangup_on_end: bool = False,
-        allow_llm_hangup: bool = False,
-        interrupt_media: bool = True,
-    ) -> None:
-        nonlocal assist_bridge
-        if assist_bridge is not None:
-            client.remove_sink(assist_bridge)
-            assist_bridge.close()
-
-        bridge = AssistBridge(
-            hass,
-            play_source_fn=client.play_source,
-            on_done_fn=lambda: None,  # set below once bridge exists
-            pipeline_id=pipeline_id,
-            conversation_id=conversation_id,
-            initial_prompt=initial_prompt,
-            system_prompt=system_prompt,
-            sample_rate=client.codec.sample_rate,
-            max_turns=max_turns,
-            max_silent_turns=max_silent_turns,
-            barge_in=barge_in,
-            silence_seconds=silence_seconds,
-            noise_suppression=noise_suppression,
-            turn_tone=turn_tone,
-            turn_tone_media=turn_tone_media,
-            processing_tone=processing_tone,
-            processing_tone_media=processing_tone_media,
-            hangup_on_end=hangup_on_end,
-            allow_llm_hangup=allow_llm_hangup,
-            interrupt_media=interrupt_media,
-            stop_audio_fn=client.stop_audio,
-            media_playing_fn=lambda: client.media_playing,
-            hangup_fn=client.hangup,
-            hangup_allowed_fn=lambda: (
-                client.state in (SipState.IN_CALL, SipState.ANSWERING)
-            ),
-            user_id=assist_user_id,
-            device_id=_sip_device_id(hass, entry.entry_id),
-        )
-
-        def on_assist_done() -> None:
-            nonlocal assist_bridge
-            if assist_bridge is not bridge:
-                return
-            LOGGER.info("Assist pipeline bridge finished")
-            client.remove_sink(bridge)
-            assist_bridge = None
-            if hangup_on_end:
-                client.hangup()
-
-        bridge.on_done = on_assist_done
-        assist_bridge = bridge
-        client.add_sink(assist_bridge)
-        assist_bridge.start()
-
-    # Keep a dict of active IVR/Assist objects we can update
     entry_data = entry.runtime_data
-
-    def set_ivr(session: IvrSession | None) -> None:
-        nonlocal ivr_session
-        ivr_session = session
-
-    entry_data["play_message_fn"] = play_message_internal
-    entry_data["play_audio_file_fn"] = play_audio_file_internal
-    entry_data["trigger_assist_fn"] = trigger_assist_internal
-    entry_data["set_ivr"] = set_ivr
-    entry_data["get_ivr"] = lambda: ivr_session
-    entry_data["get_assist"] = lambda: assist_bridge
-
-    def set_assist(bridge: AssistBridge | None) -> None:
-        nonlocal assist_bridge
-        assist_bridge = bridge
-
-    entry_data["set_assist"] = set_assist
 
     # Set up platforms and services. If this fails the entry ends in
     # SETUP_ERROR and async_unload_entry is never called, so stop the client
@@ -799,13 +581,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     LOGGER.info("Unloading SIP account %s", entry.data.get(CONF_USERNAME))
     if entry_data:
         await _async_stop_client(entry_data)
-
-        set_ivr = entry_data.get("set_ivr")
-        if set_ivr:
-            set_ivr(None)
-        set_assist = entry_data.get("set_assist")
-        if set_assist:
-            set_assist(None)
         ir.async_delete_issue(hass, DOMAIN, register_auth_issue_id(entry.entry_id))
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -825,7 +600,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "send_dtmf",
                 "start_recording",
                 "stop_recording",
-                "start_assist",
             ]:
                 try:
                     hass.services.async_remove(DOMAIN, service)
@@ -836,7 +610,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Delete the Assist system user created for this account."""
+    """Delete the old Assist system user, if this account still has one."""
     LOGGER.info("Removing SIP account %s", entry.data.get(CONF_USERNAME))
     await remove_assist_user(hass, entry)
 
@@ -929,26 +703,13 @@ async def async_register_services(hass: HomeAssistant) -> None:
 
     async def handle_dial(call: ServiceCall) -> None:
         number = call.data["number"]
-        menu = call.data.get("menu")
         ring_timeout = call.data.get("ring_timeout")
-        message = call.data.get("message")
-        tts_engine = call.data.get("tts_engine")
-        language = call.data.get("language")
-        tts_options = call.data.get("tts_options")
 
         targets = await get_client_entries(call)
         if not targets:
             return
 
-        if message:
-            try:
-                from homeassistant.helpers import template
-
-                message = template.Template(message, hass).async_render()
-            except Exception as err:
-                LOGGER.error("Failed to render dial message template: %s", err)
-
-        for entry_id, data in targets:
+        for _entry_id, data in targets:
             client: SipClient = data["client"]
 
             # Track active call details
@@ -960,41 +721,10 @@ async def async_register_services(hass: HomeAssistant) -> None:
 
             # Pick up any edits before resolving the callee's name.
             await async_refresh_contacts(hass, data)
-            contacts_data = data.get("contacts", {})
-
-            friendly_name, _ = get_contact_info_from_cache(contacts_data, number)
+            friendly_name, _ = get_contact_info_from_cache(
+                data.get("contacts", {}), number
+            )
             data["last_caller"] = friendly_name
-
-            target_menu = menu
-            # Auto-create simple announcement menu if message is provided without a menu
-            if not target_menu and message:
-                target_menu = {
-                    "id": f"simple_dial_announcement_{entry_id}",
-                    "message": message,
-                    "tts_engine": tts_engine,
-                    "language": language,
-                    "tts_options": tts_options or {},
-                    "post_action": "hangup",
-                }
-
-            # Setup IVR Session if menu is provided
-            if target_menu:
-                session = IvrSession(
-                    hass,
-                    target_menu,
-                    play_message_fn=data["play_message_fn"],
-                    play_audio_file_fn=data["play_audio_file_fn"],
-                    hangup_fn=client.hangup,
-                    fire_event_fn=lambda event, payload, data=data: hass.bus.async_fire(
-                        f"{DOMAIN}_{event}",
-                        {"sip_account": data["config"].username, **payload},
-                    ),
-                    trigger_assist_fn=data["trigger_assist_fn"],
-                    context=call.context,
-                )
-                data["set_ivr"](session)
-            else:
-                data["set_ivr"](None)
 
             client.call(number, ring_timeout=ring_timeout)
 
@@ -1006,57 +736,9 @@ async def async_register_services(hass: HomeAssistant) -> None:
             client.hangup(sip_code=sip_code)
 
     async def handle_answer(call: ServiceCall) -> None:
-        menu = call.data.get("menu")
-        message = call.data.get("message")
-        tts_engine = call.data.get("tts_engine")
-        language = call.data.get("language")
-        tts_options = call.data.get("tts_options")
-
         targets = await get_client_entries(call)
-        if not targets:
-            return
-
-        if message:
-            try:
-                from homeassistant.helpers import template
-
-                message = template.Template(message, hass).async_render()
-            except Exception as err:
-                LOGGER.error("Failed to render answer message template: %s", err)
-
-        for entry_id, data in targets:
+        for _entry_id, data in targets:
             client: SipClient = data["client"]
-
-            target_menu = menu
-            # Auto-create simple announcement menu if message is provided without a menu
-            if not target_menu and message:
-                target_menu = {
-                    "id": f"simple_answer_announcement_{entry_id}",
-                    "message": message,
-                    "tts_engine": tts_engine,
-                    "language": language,
-                    "tts_options": tts_options or {},
-                    "post_action": "hangup",
-                }
-
-            if target_menu:
-                session = IvrSession(
-                    hass,
-                    target_menu,
-                    play_message_fn=data["play_message_fn"],
-                    play_audio_file_fn=data["play_audio_file_fn"],
-                    hangup_fn=client.hangup,
-                    fire_event_fn=lambda event, payload, data=data: hass.bus.async_fire(
-                        f"{DOMAIN}_{event}",
-                        {"sip_account": data["config"].username, **payload},
-                    ),
-                    trigger_assist_fn=data["trigger_assist_fn"],
-                    context=call.context,
-                )
-                data["set_ivr"](session)
-            else:
-                data["set_ivr"](None)
-
             client.answer()
 
     async def handle_send_dtmf(call: ServiceCall) -> None:
@@ -1072,6 +754,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         if not targets:
             return
 
+        from .av_recorder import AvRecorderSink, av_available
         from .sip_client.audio import WavRecorderSink
         import os
 
@@ -1119,16 +802,34 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 LOGGER.error("%s", err)
                 continue
 
+            video = is_video_recording(target_file)
+            if video and not av_available():
+                LOGGER.error(
+                    "Recording %s needs PyAV (av) for MP4; use a .wav file for audio only",
+                    target_file,
+                )
+                continue
+
             old = close_recorder_slot(data)
             if old is not None:
-                client.remove_sink(old)
+                _detach_recorder(client, old)
                 await old.wait_closed()
                 _fire_recording_stopped(hass, entry_id, data)
 
-            recorder = WavRecorderSink(
-                target_file, sample_rate=client.codec.sample_rate
-            )
-            client.add_sink(recorder)
+            if video:
+                # .mp4: audio and the call video (H.264 copied as is).
+                recorder = AvRecorderSink(
+                    target_file,
+                    sample_rate=client.codec.sample_rate,
+                    video=client.config.video,
+                )
+                client.add_sink(recorder)
+                client.add_video_sink(recorder.on_video)
+            else:
+                recorder = WavRecorderSink(
+                    target_file, sample_rate=client.codec.sample_rate
+                )
+                client.add_sink(recorder)
             data["recorder"] = recorder
             rec_data = {
                 "sip_account": data["config"].username,
@@ -1152,81 +853,9 @@ async def async_register_services(hass: HomeAssistant) -> None:
             recorder = close_recorder_slot(data)
             if recorder is None:
                 continue
-            client.remove_sink(recorder)
+            _detach_recorder(client, recorder)
             await recorder.wait_closed()
             _fire_recording_stopped(hass, entry_id, data)
-
-    async def handle_start_assist(call: ServiceCall) -> None:
-        targets = await get_client_entries(call)
-        opts = {
-            k: call.data[k]
-            for k in (
-                "pipeline_id",
-                "conversation_id",
-                "initial_prompt",
-                "system_prompt",
-                "max_turns",
-                "max_silent_turns",
-                "barge_in",
-                "silence_seconds",
-                "noise_suppression",
-                "turn_tone",
-                "turn_tone_media",
-                "processing_tone",
-                "processing_tone_media",
-                "hangup_on_end",
-                "allow_llm_hangup",
-                "interrupt_media",
-            )
-            if k in call.data
-        }
-        allowed_callers = call.data.get("allowed_callers")
-        contacts_only = bool(call.data.get("contacts_only"))
-        pin = call.data.get("pin") or ""
-        for entry_id, data in targets:
-            caller = str(data.get("call_number") or "")
-            if not caller_is_allowed(
-                caller,
-                allowed_callers=allowed_callers,
-                contacts=data.get("contacts"),
-                contacts_only=contacts_only,
-            ):
-                LOGGER.info(
-                    "Assist rejected for caller %s (not allowed)", mask_number(caller)
-                )
-                _fire_assist_rejected(hass, entry_id, data, caller, REASON_NOT_ALLOWED)
-                continue
-            # A ``sip.dial`` / ``sip.answer`` ``message`` (or menu) leaves an
-            # IVR session armed, usually with ``post_action: hangup``. Hold
-            # it while the PIN is collected (its announcement ending must not
-            # hang up under the prompt) and retire it once Assist owns the
-            # line, so Assist's own playback_done cannot trigger it (#92).
-            get_ivr = data.get("get_ivr")
-            ivr = get_ivr() if get_ivr is not None else None
-            if pin:
-                collector = PinCollector(pin)
-                data["pin_collector"] = collector
-                if ivr is not None:
-                    ivr.suspend()
-                try:
-                    pin_result = await collector.wait()
-                finally:
-                    data["pin_collector"] = None
-                if pin_result != "ok":
-                    if ivr is not None:
-                        ivr.resume()
-                    LOGGER.info(
-                        "Assist rejected for caller %s (%s)",
-                        mask_number(caller),
-                        pin_result,
-                    )
-                    _fire_assist_rejected(hass, entry_id, data, caller, pin_result)
-                    continue
-                ivr = get_ivr() if get_ivr is not None else None
-            if ivr is not None:
-                ivr.close()
-                data["set_ivr"](None)
-            await data["trigger_assist_fn"](**opts)
 
     # Register all services
     hass.services.async_register(
@@ -1250,7 +879,4 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, "stop_recording", handle_stop_recording, schema=SERVICE_GENERIC_SCHEMA
-    )
-    hass.services.async_register(
-        DOMAIN, "start_assist", handle_start_assist, schema=SERVICE_ASSIST_SCHEMA
     )

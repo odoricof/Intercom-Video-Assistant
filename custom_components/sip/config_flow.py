@@ -208,7 +208,7 @@ def merge_reconfigure_data(
 ) -> dict[str, Any]:
     """Apply form fields onto existing entry data.
 
-    Reconfigure must not drop keys the form does not collect (``assist_user``).
+    Reconfigure must not drop keys the form does not collect.
     A clearable text field left out of the form was emptied by the user.
     An omitted or blank password keeps the stored secret.
     """

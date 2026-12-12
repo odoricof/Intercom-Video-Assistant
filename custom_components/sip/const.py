@@ -4,8 +4,6 @@ import logging
 
 DOMAIN = "sip"
 LOGGER = logging.getLogger(__package__)
-ASSIST_HANGUP_TOOL_NAME = "sip__hang_up_current_call"
-ASSIST_HANGUP_MERGED_TOOL_NAME = f"assist__{ASSIST_HANGUP_TOOL_NAME}"
 
 # Config fields
 CONF_SERVER = "server"
@@ -20,6 +18,7 @@ CONF_OUTBOUND_PROXY = "outbound_proxy"
 CONF_AUTH_USERNAME = "authentication_username"
 CONF_MEDIA_TIMEOUT = "media_timeout"
 CONF_MAX_CALL_DURATION = "max_call_duration"
+# Key of the Assist system user created by older versions (removed on setup).
 CONF_ASSIST_USER = "assist_user"
 CONF_CODEC_PREFERENCE = "codec_preference"
 CONF_USE_OBSERVED_ADDRESS = "use_observed_address"
@@ -51,4 +50,3 @@ EVENT_SIP_DTMF_DIGIT = "sip_dtmf_digit"
 EVENT_SIP_PLAYBACK_DONE = "sip_playback_done"
 EVENT_SIP_RECORDING_STARTED = "sip_recording_started"
 EVENT_SIP_RECORDING_STOPPED = "sip_recording_stopped"
-EVENT_SIP_ASSIST_REJECTED = "sip_assist_rejected"

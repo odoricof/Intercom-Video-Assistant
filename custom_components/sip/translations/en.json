@@ -166,8 +166,7 @@
               "ended": "Call Ended",
               "recording_started": "Recording Started",
               "recording_stopped": "Recording Stopped",
-              "registered": "Registered",
-              "assist_rejected": "Assist Rejected"
+              "registered": "Registered"
             }
           }
         }
@@ -183,29 +182,9 @@
           "name": "Number",
           "description": "SIP target number or URI to dial (e.g. 100 or sip:100@freepbx)."
         },
-        "menu": {
-          "name": "IVR menu",
-          "description": "Optional IVR menu configuration to run on the call."
-        },
         "ring_timeout": {
           "name": "Ring timeout",
           "description": "Seconds to let the call ring before canceling."
-        },
-        "message": {
-          "name": "Message",
-          "description": "Optional text message to speak via TTS upon connection."
-        },
-        "tts_engine": {
-          "name": "TTS engine",
-          "description": "Optional TTS engine to speak the message."
-        },
-        "language": {
-          "name": "Language",
-          "description": "Optional language code for TTS."
-        },
-        "tts_options": {
-          "name": "TTS options",
-          "description": "Optional extra voice or speech settings."
         }
       }
     },
@@ -221,29 +200,7 @@
     },
     "answer": {
       "name": "Answer",
-      "description": "Answers an incoming SIP call.",
-      "fields": {
-        "menu": {
-          "name": "IVR menu",
-          "description": "Optional IVR menu configuration to start on answer."
-        },
-        "message": {
-          "name": "Message",
-          "description": "Optional text message to speak via TTS upon answering."
-        },
-        "tts_engine": {
-          "name": "TTS engine",
-          "description": "Optional TTS engine to speak the message."
-        },
-        "language": {
-          "name": "Language",
-          "description": "Optional language code for TTS."
-        },
-        "tts_options": {
-          "name": "TTS options",
-          "description": "Optional extra voice or speech settings."
-        }
-      }
+      "description": "Answers an incoming SIP call."
     },
     "send_dtmf": {
       "name": "Send DTMF",
@@ -257,99 +214,17 @@
     },
     "start_recording": {
       "name": "Start recording",
-      "description": "Starts recording call audio to a local WAV file.",
+      "description": "Starts recording the call to a local file: .mp4 for audio and video, .wav for audio only.",
       "fields": {
         "recording_file": {
           "name": "Recording file path",
-          "description": "Path of the WAV file (must end in .wav). Relative paths are under the local media directory. Must be inside an allowed directory (allowlist_external_dirs, media_dirs, /media, or /share). An existing non-WAV file is never overwritten."
+          "description": "Path of the recording file: .mp4 records audio and video, .wav audio only. Relative paths are under the local media directory. Must be inside an allowed directory (allowlist_external_dirs, media_dirs, /media, or /share). An existing file that is not a previous recording is never overwritten."
         }
       }
     },
     "stop_recording": {
       "name": "Stop recording",
       "description": "Stops the active call recording."
-    },
-    "start_assist": {
-      "name": "Start Assist",
-      "description": "Bridges the active call to Home Assistant's Voice Assist pipeline for multi-turn conversation.",
-      "fields": {
-        "pipeline_id": {
-          "name": "Assist pipeline",
-          "description": "Optional Assist pipeline ID. Uses the default pipeline when omitted."
-        },
-        "conversation_id": {
-          "name": "Conversation ID",
-          "description": "Optional existing conversation ID to continue. Use the same conversation agent; expired sessions may start a new conversation."
-        },
-        "initial_prompt": {
-          "name": "Initial prompt",
-          "description": "Text sent to the conversation agent before listening. The response is played to the caller."
-        },
-        "system_prompt": {
-          "name": "System prompt",
-          "description": "Additional instructions supplied to the conversation agent on every turn. Does not start a turn or play audio by itself."
-        },
-        "max_turns": {
-          "name": "Max turns",
-          "description": "Maximum conversation turns before the session ends. 0 means unlimited."
-        },
-        "max_silent_turns": {
-          "name": "Max silent turns",
-          "description": "End the session after this many consecutive turns with no speech recognized."
-        },
-        "barge_in": {
-          "name": "Barge-in",
-          "description": "Allow interrupting TTS responses by speaking (requires pymicro_vad; default false; may self-trigger on speakerphones without echo cancellation)."
-        },
-        "silence_seconds": {
-          "name": "Silence timeout",
-          "description": "Seconds of silence that end a spoken command. Assist defaults to 0.7; phone lines usually need 1.0-1.5 so callers are not cut off mid-sentence."
-        },
-        "noise_suppression": {
-          "name": "Noise suppression",
-          "description": "Noise suppression level applied to caller audio (0 = off, 4 = max). Helps on noisy narrowband G.711 lines."
-        },
-        "turn_tone": {
-          "name": "Turn start tone",
-          "description": "Play a short beep when it is the caller's turn to speak (default false). Helps callers know when the microphone is open after TTS. Skipped when barge-in already captured speech."
-        },
-        "turn_tone_media": {
-          "name": "Turn start tone media",
-          "description": "Home Assistant media to play for the turn-start tone instead of the default beep. A media source ID (e.g. picked from the media browser) or a URL. Leave empty to use the default beep."
-        },
-        "processing_tone": {
-          "name": "Processing tone",
-          "description": "Repeat a short beep from the moment speech is recognized until the reply audio is ready, covering LLM, action and TTS wait time (default false). Stops as soon as the reply starts playing."
-        },
-        "processing_tone_media": {
-          "name": "Processing tone media",
-          "description": "Home Assistant media to loop for the processing tone instead of the default repeating beep. A media source ID (e.g. picked from the media browser) or a URL. Leave empty to use the default beep."
-        },
-        "hangup_on_end": {
-          "name": "Hang up on end",
-          "description": "Hang up the call when the Assist session ends."
-        },
-        "allow_llm_hangup": {
-          "name": "Allow Assist to hang up",
-          "description": "Expose a SIP-specific Hang Up tool to Assist. The call ends after the current turn and its spoken response finish."
-        },
-        "interrupt_media": {
-          "name": "Interrupt media",
-          "description": "Stop and discard current media playback when Assist is ready to listen or play its first response. Media may continue during pipeline, LLM, and TTS warm-up. Set to false to let the current playback finish before Assist's first turn."
-        },
-        "allowed_callers": {
-          "name": "Allowed callers",
-          "description": "Caller IDs that may start Assist. Omitted means no restriction. Caller ID can be spoofed; pair with PIN for door-lock intents."
-        },
-        "contacts_only": {
-          "name": "Contacts only",
-          "description": "Only callers listed in sip_contacts.json may start Assist. Combined with Allowed callers, both must match."
-        },
-        "pin": {
-          "name": "PIN",
-          "description": "Optional DTMF PIN. The caller must enter it (end with # or the PIN length) before Assist starts. Failed or timed-out attempts fire sip_assist_rejected and do not run intents."
-        }
-      }
     }
   },
   "issues": {

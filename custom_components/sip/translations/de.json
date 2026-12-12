@@ -166,8 +166,7 @@
               "ended": "Anruf beendet",
               "recording_started": "Aufnahme gestartet",
               "recording_stopped": "Aufnahme gestoppt",
-              "registered": "Registriert",
-              "assist_rejected": "Assist abgelehnt"
+              "registered": "Registriert"
             }
           }
         }
@@ -183,29 +182,9 @@
           "name": "Nummer",
           "description": "SIP-Zielnummer oder -URI zum Wählen (z. B. 100 oder sip:100@freepbx)."
         },
-        "menu": {
-          "name": "IVR-Menü",
-          "description": "Optionale IVR-Menükonfiguration, die während des Anrufs ausgeführt werden soll."
-        },
         "ring_timeout": {
           "name": "Klingel-Timeout",
           "description": "Sekunden, die der Anruf klingeln soll, bevor er abgebrochen wird."
-        },
-        "message": {
-          "name": "Nachricht",
-          "description": "Optionale Textnachricht, die bei Verbindung per Sprachausgabe (TTS) vorgelesen wird."
-        },
-        "tts_engine": {
-          "name": "TTS-Engine",
-          "description": "Optionale TTS-Engine zum Vorlesen der Nachricht."
-        },
-        "language": {
-          "name": "Sprache",
-          "description": "Optionaler Sprachcode für TTS."
-        },
-        "tts_options": {
-          "name": "TTS-Optionen",
-          "description": "Optionale zusätzliche Spracheinstellungen."
         }
       }
     },
@@ -221,29 +200,7 @@
     },
     "answer": {
       "name": "Annehmen",
-      "description": "Nimmt einen eingehenden SIP-Anruf an.",
-      "fields": {
-        "menu": {
-          "name": "IVR-Menü",
-          "description": "Optionale IVR-Menükonfiguration, die beim Annehmen gestartet werden soll."
-        },
-        "message": {
-          "name": "Nachricht",
-          "description": "Optionale Textnachricht, die beim Annehmen per Sprachausgabe (TTS) vorgelesen wird."
-        },
-        "tts_engine": {
-          "name": "TTS-Engine",
-          "description": "Optionale TTS-Engine zum Vorlesen der Nachricht."
-        },
-        "language": {
-          "name": "Sprache",
-          "description": "Optionaler Sprachcode für TTS."
-        },
-        "tts_options": {
-          "name": "TTS-Optionen",
-          "description": "Optionale zusätzliche Spracheinstellungen."
-        }
-      }
+      "description": "Nimmt einen eingehenden SIP-Anruf an."
     },
     "send_dtmf": {
       "name": "DTMF senden",
@@ -257,99 +214,17 @@
     },
     "start_recording": {
       "name": "Aufnahme starten",
-      "description": "Startet die Aufzeichnung des Anrufaudios in eine lokale WAV-Datei.",
+      "description": "Startet die Aufzeichnung des Anrufs in eine lokale Datei: .mp4 für Audio und Video, .wav nur für Audio.",
       "fields": {
         "recording_file": {
           "name": "Aufnahmedateipfad",
-          "description": "Pfad der WAV-Datei (muss auf .wav enden). Relative Pfade gelten ab dem lokalen Medienverzeichnis. Muss in einem erlaubten Verzeichnis liegen (allowlist_external_dirs, media_dirs, /media oder /share). Eine vorhandene Datei, die keine WAV-Datei ist, wird nie überschrieben."
+          "description": "Pfad der Aufnahmedatei: .mp4 zeichnet Audio und Video auf, .wav nur Audio. Relative Pfade gelten ab dem lokalen Medienverzeichnis. Muss in einem erlaubten Verzeichnis liegen (allowlist_external_dirs, media_dirs, /media oder /share). Eine vorhandene Datei, die keine frühere Aufnahme ist, wird nie überschrieben."
         }
       }
     },
     "stop_recording": {
       "name": "Aufnahme stoppen",
       "description": "Stoppt die aktive Anrufaufzeichnung."
-    },
-    "start_assist": {
-      "name": "Assist starten",
-      "description": "Verbindet den aktiven Anruf mit der Voice-Assist-Pipeline von Home Assistant für Mehrfach-Gespräche.",
-      "fields": {
-        "pipeline_id": {
-          "name": "Assist-Pipeline",
-          "description": "Optionale Assist-Pipeline-ID. Ohne Angabe wird die Standard-Pipeline verwendet."
-        },
-        "conversation_id": {
-          "name": "Konversations-ID",
-          "description": "Optionale vorhandene Konversations-ID zum Fortsetzen. Verwenden Sie denselben Konversationsagenten; abgelaufene Sitzungen können eine neue Konversation starten."
-        },
-        "initial_prompt": {
-          "name": "Erste Eingabe",
-          "description": "Text, der vor dem Zuhören an den Konversationsagenten gesendet wird. Die Antwort wird dem Anrufer vorgespielt."
-        },
-        "system_prompt": {
-          "name": "Systemanweisung",
-          "description": "Zusätzliche Anweisungen für den Konversationsagenten bei jeder Runde. Startet selbst keine Runde und spielt kein Audio ab."
-        },
-        "max_turns": {
-          "name": "Max. Runden",
-          "description": "Maximale Gesprächsrunden vor Sitzungsende. 0 bedeutet unbegrenzt."
-        },
-        "max_silent_turns": {
-          "name": "Max. stille Runden",
-          "description": "Sitzung beenden nach so vielen aufeinanderfolgenden Runden ohne erkannte Sprache."
-        },
-        "barge_in": {
-          "name": "Unterbrechen",
-          "description": "TTS-Antworten durch Sprechen unterbrechen (benötigt pymicro_vad; Standard false; kann bei Freisprecheinrichtungen ohne Echokompensation selbst auslösen)."
-        },
-        "silence_seconds": {
-          "name": "Stille-Zeitlimit",
-          "description": "Sekunden Stille, die einen Sprachbefehl beenden. Assist verwendet standardmäßig 0,7; Telefonleitungen benötigen meist 1,0-1,5, damit Anrufer nicht mitten im Satz abgeschnitten werden."
-        },
-        "noise_suppression": {
-          "name": "Rauschunterdrückung",
-          "description": "Stärke der Rauschunterdrückung für Anruferaudio (0 = aus, 4 = max). Hilft bei verrauschten Schmalband-G.711-Leitungen."
-        },
-        "turn_tone": {
-          "name": "Rundenstart-Ton",
-          "description": "Kurzen Hinweisston abspielen, wenn der Anrufer sprechen darf (Standard false). So ist hörbar, wann das Mikrofon nach TTS geöffnet ist. Wird übersprungen, wenn Barge-in bereits Sprache erfasst hat."
-        },
-        "turn_tone_media": {
-          "name": "Medien für Rundenstart-Ton",
-          "description": "Home-Assistant-Medien, die statt des Standardtons für den Rundenstart-Ton abgespielt werden. Eine Medienquellen-ID (z. B. aus dem Medienbrowser) oder eine URL. Leer lassen, um den Standardton zu verwenden."
-        },
-        "processing_tone": {
-          "name": "Verarbeitungs-Ton",
-          "description": "Ab dem Moment, in dem die Sprache erkannt wurde, bis die Antwort bereit ist, wiederholt einen kurzen Ton abspielen; überbrückt Wartezeit für LLM, Aktionen und TTS (Standard false). Endet, sobald die Antwort abgespielt wird."
-        },
-        "processing_tone_media": {
-          "name": "Medien für Verarbeitungs-Ton",
-          "description": "Home-Assistant-Medien, die statt des standardmäßig wiederholten Tons für den Verarbeitungs-Ton in Schleife abgespielt werden. Eine Medienquellen-ID (z. B. aus dem Medienbrowser) oder eine URL. Leer lassen, um den Standardton zu verwenden."
-        },
-        "hangup_on_end": {
-          "name": "Bei Ende auflegen",
-          "description": "Anruf beenden, wenn die Assist-Sitzung endet."
-        },
-        "allow_llm_hangup": {
-          "name": "Assist darf auflegen",
-          "description": "Stellt Assist ein SIP-spezifisches Auflegen-Werkzeug bereit. Der Anruf endet, nachdem die aktuelle Runde und die gesprochene Antwort beendet sind."
-        },
-        "interrupt_media": {
-          "name": "Medienwiedergabe unterbrechen",
-          "description": "Aktuelle Medienwiedergabe stoppen und verwerfen, sobald Assist zum Zuhören oder Abspielen der ersten Antwort bereit ist. Während Pipeline-, LLM- und TTS-Start kann die Wiedergabe weiterlaufen. Auf false setzen, damit die aktuelle Wiedergabe vor der ersten Assist-Runde zu Ende läuft."
-        },
-        "allowed_callers": {
-          "name": "Erlaubte Anrufer",
-          "description": "Anrufer-IDs, die Assist starten dürfen. Ohne Angabe keine Einschränkung. Caller-ID ist fälschbar; für Türschloss-Intents zusätzlich PIN verwenden."
-        },
-        "contacts_only": {
-          "name": "Nur Kontakte",
-          "description": "Nur in sip_contacts.json eingetragene Anrufer dürfen Assist starten. Zusammen mit Erlaubte Anrufer müssen beide zutreffen."
-        },
-        "pin": {
-          "name": "PIN",
-          "description": "Optionale DTMF-PIN. Muss vor Assist eingegeben werden (# oder PIN-Länge). Fehlversuch oder Timeout löst sip_assist_rejected aus und führt keine Intents aus."
-        }
-      }
     }
   },
   "issues": {

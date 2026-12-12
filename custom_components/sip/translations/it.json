@@ -166,8 +166,7 @@
               "ended": "Chiamata terminata",
               "recording_started": "Registrazione avviata",
               "recording_stopped": "Registrazione fermata",
-              "registered": "Registrato",
-              "assist_rejected": "Assist rifiutato"
+              "registered": "Registrato"
             }
           }
         }
@@ -183,29 +182,9 @@
           "name": "Numero",
           "description": "Numero o URI SIP da chiamare (per esempio 100 oppure sip:100@freepbx)."
         },
-        "menu": {
-          "name": "Menu IVR",
-          "description": "Menu IVR facoltativo da eseguire durante la chiamata."
-        },
         "ring_timeout": {
           "name": "Durata dello squillo",
           "description": "Secondi di squillo prima di annullare la chiamata."
-        },
-        "message": {
-          "name": "Messaggio",
-          "description": "Testo facoltativo da leggere con la sintesi vocale (TTS) quando la chiamata si connette."
-        },
-        "tts_engine": {
-          "name": "Motore TTS",
-          "description": "Motore TTS facoltativo con cui leggere il messaggio."
-        },
-        "language": {
-          "name": "Lingua",
-          "description": "Codice lingua facoltativo per il TTS."
-        },
-        "tts_options": {
-          "name": "Opzioni TTS",
-          "description": "Impostazioni facoltative aggiuntive di voce o parlato."
         }
       }
     },
@@ -221,29 +200,7 @@
     },
     "answer": {
       "name": "Rispondi",
-      "description": "Risponde a una chiamata SIP in arrivo.",
-      "fields": {
-        "menu": {
-          "name": "Menu IVR",
-          "description": "Menu IVR facoltativo da avviare alla risposta."
-        },
-        "message": {
-          "name": "Messaggio",
-          "description": "Testo facoltativo da leggere con la sintesi vocale (TTS) alla risposta."
-        },
-        "tts_engine": {
-          "name": "Motore TTS",
-          "description": "Motore TTS facoltativo con cui leggere il messaggio."
-        },
-        "language": {
-          "name": "Lingua",
-          "description": "Codice lingua facoltativo per il TTS."
-        },
-        "tts_options": {
-          "name": "Opzioni TTS",
-          "description": "Impostazioni facoltative aggiuntive di voce o parlato."
-        }
-      }
+      "description": "Risponde a una chiamata SIP in arrivo."
     },
     "send_dtmf": {
       "name": "Invia DTMF",
@@ -257,99 +214,17 @@
     },
     "start_recording": {
       "name": "Avvia registrazione",
-      "description": "Registra l'audio della chiamata in un file WAV locale.",
+      "description": "Registra la chiamata in un file locale: .mp4 per audio e video, .wav per il solo audio.",
       "fields": {
         "recording_file": {
           "name": "Percorso del file di registrazione",
-          "description": "Percorso del file WAV (deve finire con .wav). I percorsi relativi partono dalla cartella multimediale locale. Deve trovarsi in una cartella consentita (allowlist_external_dirs, media_dirs, /media o /share). Un file esistente che non è un WAV non viene mai sovrascritto."
+          "description": "Percorso del file di registrazione: .mp4 registra audio e video, .wav solo l'audio. I percorsi relativi partono dalla cartella multimediale locale. Deve trovarsi in una cartella consentita (allowlist_external_dirs, media_dirs, /media o /share). Un file esistente che non è una registrazione precedente non viene mai sovrascritto."
         }
       }
     },
     "stop_recording": {
       "name": "Ferma registrazione",
       "description": "Ferma la registrazione della chiamata in corso."
-    },
-    "start_assist": {
-      "name": "Avvia Assist",
-      "description": "Collega la chiamata attiva alla pipeline Assist vocale di Home Assistant per una conversazione a più battute.",
-      "fields": {
-        "pipeline_id": {
-          "name": "Pipeline Assist",
-          "description": "ID facoltativo della pipeline Assist. Se manca, si usa quella predefinita."
-        },
-        "conversation_id": {
-          "name": "ID conversazione",
-          "description": "ID facoltativo di una conversazione esistente da continuare. Usa lo stesso agente di conversazione; una sessione scaduta può avviare una nuova conversazione."
-        },
-        "initial_prompt": {
-          "name": "Richiesta iniziale",
-          "description": "Testo inviato all'agente di conversazione prima di mettersi in ascolto. La risposta viene riprodotta a chi chiama."
-        },
-        "system_prompt": {
-          "name": "Istruzioni di sistema",
-          "description": "Istruzioni aggiuntive fornite all'agente di conversazione a ogni battuta. Da sole non avviano una battuta né riproducono audio."
-        },
-        "max_turns": {
-          "name": "Battute massime",
-          "description": "Numero massimo di battute prima della fine della sessione. 0 significa illimitate."
-        },
-        "max_silent_turns": {
-          "name": "Battute silenziose massime",
-          "description": "Termina la sessione dopo questo numero di battute consecutive senza voce riconosciuta."
-        },
-        "barge_in": {
-          "name": "Interruzione vocale",
-          "description": "Permette di interrompere le risposte TTS parlando (richiede pymicro_vad; predefinito false; con il vivavoce senza cancellazione dell'eco può attivarsi da solo)."
-        },
-        "silence_seconds": {
-          "name": "Durata del silenzio",
-          "description": "Secondi di silenzio che chiudono un comando vocale. Assist usa 0,7 per impostazione predefinita; sulle linee telefoniche di solito servono 1,0-1,5 perché chi chiama non venga interrotto a metà frase."
-        },
-        "noise_suppression": {
-          "name": "Riduzione del rumore",
-          "description": "Livello di riduzione del rumore sull'audio di chi chiama (0 = spenta, 4 = massima). Aiuta sulle linee G.711 a banda stretta rumorose."
-        },
-        "turn_tone": {
-          "name": "Tono di inizio battuta",
-          "description": "Riproduce un breve segnale quando tocca a chi chiama parlare (predefinito false). Fa capire quando il microfono è aperto dopo il TTS. Viene saltato se l'interruzione vocale ha già catturato la voce."
-        },
-        "turn_tone_media": {
-          "name": "File per il tono di inizio battuta",
-          "description": "Contenuto multimediale di Home Assistant da riprodurre al posto del segnale predefinito. Un ID di sorgente multimediale (per esempio scelto dal browser dei media) oppure un URL. Lascia vuoto per usare il segnale predefinito."
-        },
-        "processing_tone": {
-          "name": "Tono di elaborazione",
-          "description": "Ripete un breve segnale da quando la voce è stata riconosciuta fino a quando la risposta è pronta, coprendo l'attesa di LLM, azioni e TTS (predefinito false). Si ferma appena parte la risposta."
-        },
-        "processing_tone_media": {
-          "name": "File per il tono di elaborazione",
-          "description": "Contenuto multimediale di Home Assistant da riprodurre in ripetizione al posto del segnale predefinito. Un ID di sorgente multimediale (per esempio scelto dal browser dei media) oppure un URL. Lascia vuoto per usare il segnale predefinito."
-        },
-        "hangup_on_end": {
-          "name": "Riaggancia alla fine",
-          "description": "Termina la chiamata quando finisce la sessione Assist."
-        },
-        "allow_llm_hangup": {
-          "name": "Consenti ad Assist di riagganciare",
-          "description": "Mette a disposizione di Assist uno strumento SIP per riagganciare. La chiamata termina dopo la battuta in corso e la relativa risposta parlata."
-        },
-        "interrupt_media": {
-          "name": "Interrompi i contenuti in riproduzione",
-          "description": "Ferma e scarta la riproduzione in corso quando Assist è pronto ad ascoltare o a riprodurre la prima risposta. Durante l'avvio di pipeline, LLM e TTS la riproduzione può continuare. Imposta su false per lasciarla finire prima della prima battuta di Assist."
-        },
-        "allowed_callers": {
-          "name": "Chiamanti consentiti",
-          "description": "ID dei chiamanti che possono avviare Assist. Se omesso, nessuna limitazione. L'ID chiamante può essere falsificato: per le azioni sulle serrature abbinalo a un PIN."
-        },
-        "contacts_only": {
-          "name": "Solo contatti",
-          "description": "Solo i chiamanti presenti in sip_contacts.json possono avviare Assist. Insieme a Chiamanti consentiti, devono valere entrambi."
-        },
-        "pin": {
-          "name": "PIN",
-          "description": "PIN DTMF facoltativo. Chi chiama deve digitarlo (terminando con # o alla lunghezza del PIN) prima che parta Assist. Un tentativo errato o scaduto genera sip_assist_rejected e non esegue alcuna azione."
-        }
-      }
     }
   },
   "issues": {

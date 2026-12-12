@@ -12,6 +12,9 @@ from typing import Any
 HAOS_RECORDING_ROOTS = ("/media", "/share")
 
 RECORDING_SUFFIX = ".wav"
+# .wav records the audio only, .mp4 audio and video (needs PyAV).
+VIDEO_RECORDING_SUFFIX = ".mp4"
+RECORDING_SUFFIXES = (RECORDING_SUFFIX, VIDEO_RECORDING_SUFFIX)
 
 
 def resolve_recording_path(raw: str, base_dir: str) -> str:
@@ -86,17 +89,32 @@ def is_wav_file(path: str) -> bool:
     return len(header) == 12 and header[:4] == b"RIFF" and header[8:12] == b"WAVE"
 
 
+def is_mp4_file(path: str) -> bool:
+    """True if ``path`` starts like an MP4 file (``ftyp`` box)."""
+    try:
+        with open(path, "rb") as fh:
+            header = fh.read(8)
+    except OSError:
+        return False
+    return len(header) == 8 and header[4:8] == b"ftyp"
+
+
+def is_video_recording(path: str) -> bool:
+    """True when ``path`` asks for an audio and video (MP4) recording."""
+    return str(path).lower().endswith(VIDEO_RECORDING_SUFFIX)
+
+
 def recording_target_error(path: str) -> str | None:
     """Why ``path`` must not be opened for recording, or None if it is safe.
 
-    Requires a ``.wav`` suffix and never replaces an existing file unless it
-    is already a WAV (a previous recording) or empty: the recorder creates its
+    Requires a ``.wav`` or ``.mp4`` suffix and never replaces an existing file
+    unless it is already a recording of that kind or empty: the recorder creates its
     file before the first frame arrives, so a recording that never got audio
     (or crashed before the header was written) leaves a 0-byte file that a
     new ``start_recording`` must be able to reuse. Does blocking I/O.
     """
-    if not path.lower().endswith(RECORDING_SUFFIX):
-        return f"recording file must end in {RECORDING_SUFFIX}"
+    if not path.lower().endswith(RECORDING_SUFFIXES):
+        return "recording file must end in " + " or ".join(RECORDING_SUFFIXES)
     if os.path.lexists(path):
         if not os.path.isfile(path):
             return "recording path exists and is not a regular file"
@@ -104,8 +122,9 @@ def recording_target_error(path: str) -> str | None:
             empty = os.path.getsize(path) == 0
         except OSError:
             empty = False
-        if not empty and not is_wav_file(path):
-            return "refusing to overwrite an existing file that is not a WAV"
+        previous = is_mp4_file(path) if is_video_recording(path) else is_wav_file(path)
+        if not empty and not previous:
+            return "refusing to overwrite an existing file that is not a recording"
     return None
 
 
@@ -173,7 +192,7 @@ def validate_recording_target(
             "use a media directory instead"
         )
     # The recorder truncates its target as soon as it starts, call or no call,
-    # so refuse anything that is not (already) a WAV file.
+    # so refuse anything that is not (already) a recording.
     if reason := recording_target_error(path):
         raise RecordingPathError(f"Recording path {path} rejected: {reason}")
     return path

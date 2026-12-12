@@ -106,7 +106,11 @@ class VideoRtpReceiver:
         """Apre la porta (se serve) e la lega alla chiamata ``session``."""
         if self._sock is not None and self.session == session:
             return self.port
+        # Chi si e' gia' collegato (per esempio una registrazione avviata mentre
+        # squilla) resta collegato quando la porta si apre.
+        sinks = list(self._sinks)
         self.close()
+        self._sinks = sinks
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setblocking(False)
         try:

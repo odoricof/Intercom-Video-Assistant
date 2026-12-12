@@ -23,9 +23,32 @@ through the same address you already use to reach Home Assistant.
   before answering.
 - Push notifications on incoming calls to every phone with the Companion app,
   with Answer / Decline buttons.
+- Call recording: `.mp4` with audio and video (the H.264 video is copied as is,
+  the audio is stored as AAC) or `.wav` with the audio only. Recordings saved
+  in a media folder show up in the Home Assistant media browser.
 - Lovelace card `custom:sip-webrtc-card` (registered automatically).
 - Actions: `sip.dial`, `sip.answer`, `sip.hangup`, `sip.send_dtmf`,
-  `sip.start_recording`, `sip.stop_recording`, `sip.start_assist`.
+  `sip.start_recording`, `sip.stop_recording`.
+
+## Recording example
+
+Record every call from the moment it rings (the preview video is included):
+
+```yaml
+automation:
+  - alias: Record intercom calls
+    triggers:
+      - trigger: event
+        event_type: sip_incoming_call
+    actions:
+      - action: sip.start_recording
+        target:
+          entity_id: media_player.xxx
+        data:
+          recording_file: "/media/intercom/{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4"
+```
+
+The recording stops by itself when the call ends (or with `sip.stop_recording`).
 
 ## Requirements
 
