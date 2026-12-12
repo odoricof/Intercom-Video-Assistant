@@ -1,0 +1,372 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configure SIP Client",
+        "description": "Please enter your SIP extension credentials and server details.",
+        "data": {
+          "server": "SIP Server / Host",
+          "port": "Port",
+          "username": "Username / Extension",
+          "password": "Password",
+          "authentication_username": "Authentication Username (Optional)",
+          "domain": "Domain (Optional)",
+          "caller_id": "Caller ID (Optional)",
+          "outbound_proxy": "Outbound Proxy (Optional)",
+          "register_expiration": "Register Expiration (seconds)",
+          "local_rtp_port": "Local RTP Port (Optional)",
+          "media_timeout": "Media timeout (seconds, 0=disabled)",
+          "max_call_duration": "Max call duration (seconds, 0=unlimited)",
+          "use_observed_address": "Use server-observed address (NAT)"
+        },
+        "data_description": {
+          "use_observed_address": "Enable when Home Assistant is behind NAT/SNAT toward the SIP server (for example a firewall that rewrites the source address) and calls have no audio. The address the server sees (Via received/rport) is advertised in Contact and SDP instead of the local interface address."
+        }
+      },
+      "reconfigure": {
+        "title": "Edit SIP Client",
+        "description": "Update your SIP extension credentials and server details. Leave the password blank to keep the current one.",
+        "data": {
+          "server": "SIP Server / Host",
+          "port": "Port",
+          "username": "Username / Extension",
+          "password": "Password",
+          "authentication_username": "Authentication Username (Optional)",
+          "domain": "Domain (Optional)",
+          "caller_id": "Caller ID (Optional)",
+          "outbound_proxy": "Outbound Proxy (Optional)",
+          "register_expiration": "Register Expiration (seconds)",
+          "local_rtp_port": "Local RTP Port (Optional)",
+          "media_timeout": "Media timeout (seconds, 0=disabled)",
+          "max_call_duration": "Max call duration (seconds, 0=unlimited)",
+          "use_observed_address": "Use server-observed address (NAT)"
+        },
+        "data_description": {
+          "use_observed_address": "Enable when Home Assistant is behind NAT/SNAT toward the SIP server (for example a firewall that rewrites the source address) and calls have no audio. The address the server sees (Via received/rport) is advertised in Contact and SDP instead of the local interface address."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the SIP server. Please check the host and port.",
+      "invalid_auth": "Invalid username or password. Please verify your credentials.",
+      "unknown_user": "Unknown SIP user. The server is reachable but does not know this username. Check the extension number, SIP domain and auth username."
+    },
+    "abort": {
+      "already_configured": "This username and server combination is already configured.",
+      "reconfigure_successful": "The SIP account was updated successfully.",
+      "unique_id_mismatch": "The username and server can't be changed here. Remove this account and add a new one instead."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "notify_enabled": "Phone notification on incoming call",
+          "notify_path": "Page opened by Answer (e.g. /lovelace/intercom)",
+          "notify_exclude": "Phones not to notify",
+          "codec_preference": "Codec preference"
+        },
+        "data_description": {
+          "notify_enabled": "Send a high-priority notification with Answer and Decline buttons to every phone with the Home Assistant app.",
+          "notify_path": "Dashboard page with the SIP card. Tapping Answer on the notification opens it.",
+          "notify_exclude": "Phones that must not receive the incoming call notification.",
+          "codec_preference": "Choose which audio codecs are offered and in what order. If calls have one-way audio (for example on a FRITZ!Box negotiating G.722), pick a G.711-only preset. Saving reloads the account."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_active_call": {
+      "message": "No active SIP call to hang up."
+    },
+    "target_not_loaded": {
+      "message": "The SIP service target does not match a loaded SIP account."
+    },
+    "not_in_call": {
+      "message": "Cannot play media: the SIP line is not in an active call."
+    },
+    "media_source_resolve_failed": {
+      "message": "Failed to resolve media source {media_id}: {error}"
+    },
+    "media_url_prepare_failed": {
+      "message": "Failed to prepare media URL {url}: {error}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "registration_status": {
+        "name": "Registration Status",
+        "state": {
+          "registered": "Registered",
+          "registering": "Registering",
+          "unregistered": "Unregistered"
+        }
+      },
+      "last_call": {
+        "name": "Last Call",
+        "state": {
+          "none": "None",
+          "incoming": "Incoming",
+          "outgoing": "Outgoing"
+        }
+      },
+      "negotiated_codec": {
+        "name": "Negotiated Codec"
+      },
+      "call_audio": {
+        "name": "Call Audio",
+        "state": {
+          "none": "No media",
+          "no_rx": "No receive (one-way)",
+          "no_tx": "No send (one-way)",
+          "bidirectional": "Bidirectional"
+        }
+      },
+      "last_call_reason": {
+        "name": "Last Call Reason"
+      }
+    },
+    "binary_sensor": {
+      "call_active": {
+        "name": "Call Active"
+      },
+      "audio_bidirectional": {
+        "name": "Bidirectional Audio"
+      }
+    },
+    "switch": {
+      "dnd": {
+        "name": "Do Not Disturb"
+      }
+    },
+    "button": {
+      "answer": {
+        "name": "Answer"
+      },
+      "hangup": {
+        "name": "Hang Up"
+      }
+    },
+    "media_player": {
+      "phone_line": {
+        "name": "Phone Line"
+      }
+    },
+    "event": {
+      "telephony": {
+        "name": "Call Events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "incoming": "Incoming Call",
+              "connected": "Call Connected",
+              "playback_done": "Playback Finished",
+              "dtmf": "DTMF Keypress",
+              "ended": "Call Ended",
+              "recording_started": "Recording Started",
+              "recording_stopped": "Recording Stopped",
+              "registered": "Registered",
+              "assist_rejected": "Assist Rejected"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "dial": {
+      "name": "Dial",
+      "description": "Initiates an outbound SIP call.",
+      "fields": {
+        "number": {
+          "name": "Number",
+          "description": "SIP target number or URI to dial (e.g. 100 or sip:100@freepbx)."
+        },
+        "menu": {
+          "name": "IVR menu",
+          "description": "Optional IVR menu configuration to run on the call."
+        },
+        "ring_timeout": {
+          "name": "Ring timeout",
+          "description": "Seconds to let the call ring before canceling."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Optional text message to speak via TTS upon connection."
+        },
+        "tts_engine": {
+          "name": "TTS engine",
+          "description": "Optional TTS engine to speak the message."
+        },
+        "language": {
+          "name": "Language",
+          "description": "Optional language code for TTS."
+        },
+        "tts_options": {
+          "name": "TTS options",
+          "description": "Optional extra voice or speech settings."
+        }
+      }
+    },
+    "hangup": {
+      "name": "Hang up",
+      "description": "Ends the active SIP call or declines an incoming call.",
+      "fields": {
+        "sip_code": {
+          "name": "SIP status code",
+          "description": "Optional status code to send when rejecting a ringing call (e.g. 486 Busy Here)."
+        }
+      }
+    },
+    "answer": {
+      "name": "Answer",
+      "description": "Answers an incoming SIP call.",
+      "fields": {
+        "menu": {
+          "name": "IVR menu",
+          "description": "Optional IVR menu configuration to start on answer."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Optional text message to speak via TTS upon answering."
+        },
+        "tts_engine": {
+          "name": "TTS engine",
+          "description": "Optional TTS engine to speak the message."
+        },
+        "language": {
+          "name": "Language",
+          "description": "Optional language code for TTS."
+        },
+        "tts_options": {
+          "name": "TTS options",
+          "description": "Optional extra voice or speech settings."
+        }
+      }
+    },
+    "send_dtmf": {
+      "name": "Send DTMF",
+      "description": "Sends DTMF digits to the active SIP call.",
+      "fields": {
+        "digits": {
+          "name": "Digits",
+          "description": "DTMF digits to send (e.g. 123#)."
+        }
+      }
+    },
+    "start_recording": {
+      "name": "Start recording",
+      "description": "Starts recording call audio to a local WAV file.",
+      "fields": {
+        "recording_file": {
+          "name": "Recording file path",
+          "description": "Path of the WAV file (must end in .wav). Relative paths are under the local media directory. Must be inside an allowed directory (allowlist_external_dirs, media_dirs, /media, or /share). An existing non-WAV file is never overwritten."
+        }
+      }
+    },
+    "stop_recording": {
+      "name": "Stop recording",
+      "description": "Stops the active call recording."
+    },
+    "start_assist": {
+      "name": "Start Assist",
+      "description": "Bridges the active call to Home Assistant's Voice Assist pipeline for multi-turn conversation.",
+      "fields": {
+        "pipeline_id": {
+          "name": "Assist pipeline",
+          "description": "Optional Assist pipeline ID. Uses the default pipeline when omitted."
+        },
+        "conversation_id": {
+          "name": "Conversation ID",
+          "description": "Optional existing conversation ID to continue. Use the same conversation agent; expired sessions may start a new conversation."
+        },
+        "initial_prompt": {
+          "name": "Initial prompt",
+          "description": "Text sent to the conversation agent before listening. The response is played to the caller."
+        },
+        "system_prompt": {
+          "name": "System prompt",
+          "description": "Additional instructions supplied to the conversation agent on every turn. Does not start a turn or play audio by itself."
+        },
+        "max_turns": {
+          "name": "Max turns",
+          "description": "Maximum conversation turns before the session ends. 0 means unlimited."
+        },
+        "max_silent_turns": {
+          "name": "Max silent turns",
+          "description": "End the session after this many consecutive turns with no speech recognized."
+        },
+        "barge_in": {
+          "name": "Barge-in",
+          "description": "Allow interrupting TTS responses by speaking (requires pymicro_vad; default false; may self-trigger on speakerphones without echo cancellation)."
+        },
+        "silence_seconds": {
+          "name": "Silence timeout",
+          "description": "Seconds of silence that end a spoken command. Assist defaults to 0.7; phone lines usually need 1.0-1.5 so callers are not cut off mid-sentence."
+        },
+        "noise_suppression": {
+          "name": "Noise suppression",
+          "description": "Noise suppression level applied to caller audio (0 = off, 4 = max). Helps on noisy narrowband G.711 lines."
+        },
+        "turn_tone": {
+          "name": "Turn start tone",
+          "description": "Play a short beep when it is the caller's turn to speak (default false). Helps callers know when the microphone is open after TTS. Skipped when barge-in already captured speech."
+        },
+        "turn_tone_media": {
+          "name": "Turn start tone media",
+          "description": "Home Assistant media to play for the turn-start tone instead of the default beep. A media source ID (e.g. picked from the media browser) or a URL. Leave empty to use the default beep."
+        },
+        "processing_tone": {
+          "name": "Processing tone",
+          "description": "Repeat a short beep from the moment speech is recognized until the reply audio is ready, covering LLM, action and TTS wait time (default false). Stops as soon as the reply starts playing."
+        },
+        "processing_tone_media": {
+          "name": "Processing tone media",
+          "description": "Home Assistant media to loop for the processing tone instead of the default repeating beep. A media source ID (e.g. picked from the media browser) or a URL. Leave empty to use the default beep."
+        },
+        "hangup_on_end": {
+          "name": "Hang up on end",
+          "description": "Hang up the call when the Assist session ends."
+        },
+        "allow_llm_hangup": {
+          "name": "Allow Assist to hang up",
+          "description": "Expose a SIP-specific Hang Up tool to Assist. The call ends after the current turn and its spoken response finish."
+        },
+        "interrupt_media": {
+          "name": "Interrupt media",
+          "description": "Stop and discard current media playback when Assist is ready to listen or play its first response. Media may continue during pipeline, LLM, and TTS warm-up. Set to false to let the current playback finish before Assist's first turn."
+        },
+        "allowed_callers": {
+          "name": "Allowed callers",
+          "description": "Caller IDs that may start Assist. Omitted means no restriction. Caller ID can be spoofed; pair with PIN for door-lock intents."
+        },
+        "contacts_only": {
+          "name": "Contacts only",
+          "description": "Only callers listed in sip_contacts.json may start Assist. Combined with Allowed callers, both must match."
+        },
+        "pin": {
+          "name": "PIN",
+          "description": "Optional DTMF PIN. The caller must enter it (end with # or the PIN length) before Assist starts. Failed or timed-out attempts fire sip_assist_rejected and do not run intents."
+        }
+      }
+    }
+  },
+  "issues": {
+    "register_auth_failed": {
+      "title": "SIP registration was rejected",
+      "description": "The SIP server at `{server}` rejected registration for `{username}` ({reason}). Check the username and password in the integration settings. Retries slow down automatically so the server does not block this IP."
+    }
+  },
+  "selector": {
+    "codec_preference": {
+      "options": {
+        "auto": "Automatic (G.722 → PCMU → PCMA)",
+        "g711_pcmu_first": "G.711 preferred (PCMU → PCMA → G.722)",
+        "g711_pcma_first": "G.711 preferred, A-law first (PCMA → PCMU → G.722)",
+        "g711_only_pcmu_first": "G.711 only (PCMU → PCMA)",
+        "g711_only_pcma_first": "G.711 only (PCMA → PCMU)"
+      }
+    }
+  }
+}

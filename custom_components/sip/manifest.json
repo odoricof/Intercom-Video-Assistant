@@ -1,0 +1,35 @@
+{
+  "domain": "sip",
+  "name": "SIP Client",
+  "after_dependencies": [
+    "assist_pipeline",
+    "stt"
+  ],
+  "categories": [
+    "messaging_notifications.email_sms_calls",
+    "ai_voice.voice_assistants",
+    "security_safety.doorbells_intercoms"
+  ],
+  "codeowners": [
+    "@eigger"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "ffmpeg",
+    "frontend",
+    "http",
+    "llm",
+    "logbook",
+    "media_source",
+    "tts",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/eigger/hass-sip",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/eigger/hass-sip/issues",
+  "requirements": [
+    "aiortc==1.17.2"
+  ],
+  "version": "3.7.3"
+}

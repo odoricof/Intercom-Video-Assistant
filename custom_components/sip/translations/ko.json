@@ -1,0 +1,372 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SIP 클라이언트 설정",
+        "description": "SIP 내선 정보 및 서버 설정을 입력해 주세요.",
+        "data": {
+          "server": "SIP 서버 주소 / 호스트",
+          "port": "포트",
+          "username": "사용자명 / 내선번호",
+          "password": "비밀번호",
+          "authentication_username": "인증 사용자명 (선택사항)",
+          "domain": "도메인 (선택사항)",
+          "caller_id": "발신자 ID (선택사항)",
+          "outbound_proxy": "아웃바운드 프록시 (선택사항)",
+          "register_expiration": "등록 유효 기간 (초 단위)",
+          "local_rtp_port": "로컬 RTP 포트 (선택사항)",
+          "media_timeout": "미디어 타임아웃 (초, 0=사용 안 함)",
+          "max_call_duration": "최대 통화 시간 (초, 0=무제한)",
+          "use_observed_address": "서버에서 관측된 주소 사용 (NAT)"
+        },
+        "data_description": {
+          "use_observed_address": "Home Assistant가 SIP 서버와의 사이에 NAT/SNAT(예: 출발지 주소를 변환하는 방화벽) 뒤에 있고 통화에 소리가 없을 때 사용하세요. 로컬 인터페이스 주소 대신 서버가 보는 주소(Via received/rport)를 Contact와 SDP에 알립니다."
+        }
+      },
+      "reconfigure": {
+        "title": "SIP 클라이언트 편집",
+        "description": "SIP 내선 정보 및 서버 설정을 수정해 주세요. 비밀번호를 비워 두면 기존 값을 유지합니다.",
+        "data": {
+          "server": "SIP 서버 주소 / 호스트",
+          "port": "포트",
+          "username": "사용자명 / 내선번호",
+          "password": "비밀번호",
+          "authentication_username": "인증 사용자명 (선택사항)",
+          "domain": "도메인 (선택사항)",
+          "caller_id": "발신자 ID (선택사항)",
+          "outbound_proxy": "아웃바운드 프록시 (선택사항)",
+          "register_expiration": "등록 유효 기간 (초 단위)",
+          "local_rtp_port": "로컬 RTP 포트 (선택사항)",
+          "media_timeout": "미디어 타임아웃 (초, 0=사용 안 함)",
+          "max_call_duration": "최대 통화 시간 (초, 0=무제한)",
+          "use_observed_address": "서버에서 관측된 주소 사용 (NAT)"
+        },
+        "data_description": {
+          "use_observed_address": "Home Assistant가 SIP 서버와의 사이에 NAT/SNAT(예: 출발지 주소를 변환하는 방화벽) 뒤에 있고 통화에 소리가 없을 때 사용하세요. 로컬 인터페이스 주소 대신 서버가 보는 주소(Via received/rport)를 Contact와 SDP에 알립니다."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "SIP 서버에 연결하지 못했습니다. 주소와 포트를 다시 확인해 주세요.",
+      "invalid_auth": "사용자명 또는 비밀번호가 잘못되었습니다. 인증 정보를 다시 확인해 주세요.",
+      "unknown_user": "알 수 없는 SIP 사용자입니다. 서버에는 연결되었지만 이 사용자명을 찾지 못했습니다. 내선 번호, SIP 도메인, 인증 사용자명을 확인해 주세요."
+    },
+    "abort": {
+      "already_configured": "해당 사용자명과 서버 설정은 이미 등록되어 있습니다.",
+      "reconfigure_successful": "SIP 계정이 성공적으로 업데이트되었습니다.",
+      "unique_id_mismatch": "이곳에서는 사용자명과 서버를 변경할 수 없습니다. 이 계정을 삭제하고 새로 추가해 주세요."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "옵션",
+        "data": {
+          "notify_enabled": "수신 통화 시 휴대폰 알림",
+          "notify_path": "받기 버튼으로 열 페이지 (예: /lovelace/intercom)",
+          "notify_exclude": "알림을 보내지 않을 휴대폰",
+          "codec_preference": "코덱 우선순위"
+        },
+        "data_description": {
+          "notify_enabled": "Home Assistant 앱이 있는 모든 휴대폰에 받기·거절 버튼이 있는 높은 우선순위 알림을 보냅니다.",
+          "notify_path": "SIP 카드가 있는 대시보드 페이지입니다. 알림의 받기를 누르면 열립니다.",
+          "notify_exclude": "수신 통화 알림을 받지 않을 휴대폰.",
+          "codec_preference": "제공할 오디오 코덱과 순서를 선택합니다. 통화에서 한쪽 음성만 들리는 경우(예: G.722로 협상되는 FRITZ!Box) G.711 전용 프리셋을 선택하세요. 저장하면 계정이 다시 로드됩니다."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_active_call": {
+      "message": "종료할 활성 SIP 통화가 없습니다."
+    },
+    "target_not_loaded": {
+      "message": "SIP 서비스 대상이 로드된 SIP 계정과 일치하지 않습니다."
+    },
+    "not_in_call": {
+      "message": "미디어를 재생할 수 없습니다: SIP 회선이 통화 중이 아닙니다."
+    },
+    "media_source_resolve_failed": {
+      "message": "미디어 소스 {media_id}을(를) 확인하지 못했습니다: {error}"
+    },
+    "media_url_prepare_failed": {
+      "message": "미디어 URL {url}을(를) 준비하지 못했습니다: {error}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "registration_status": {
+        "name": "등록 상태",
+        "state": {
+          "registered": "등록됨",
+          "registering": "등록 중",
+          "unregistered": "등록 안 됨"
+        }
+      },
+      "last_call": {
+        "name": "최근 통화",
+        "state": {
+          "none": "없음",
+          "incoming": "수신",
+          "outgoing": "발신"
+        }
+      },
+      "negotiated_codec": {
+        "name": "협상 코덱"
+      },
+      "call_audio": {
+        "name": "통화 음성",
+        "state": {
+          "none": "미디어 없음",
+          "no_rx": "수신 없음 (편도)",
+          "no_tx": "송신 없음 (편도)",
+          "bidirectional": "양방향"
+        }
+      },
+      "last_call_reason": {
+        "name": "최근 통화 종료 사유"
+      }
+    },
+    "binary_sensor": {
+      "call_active": {
+        "name": "통화 활성화"
+      },
+      "audio_bidirectional": {
+        "name": "양방향 음성"
+      }
+    },
+    "switch": {
+      "dnd": {
+        "name": "방해 금지"
+      }
+    },
+    "button": {
+      "answer": {
+        "name": "전화 받기"
+      },
+      "hangup": {
+        "name": "전화 끊기"
+      }
+    },
+    "media_player": {
+      "phone_line": {
+        "name": "전화선"
+      }
+    },
+    "event": {
+      "telephony": {
+        "name": "통화 이벤트",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "incoming": "수신 통화",
+              "connected": "통화 연결됨",
+              "playback_done": "안내 재생 완료",
+              "dtmf": "DTMF 키 입력",
+              "ended": "통화 종료됨",
+              "recording_started": "녹음 시작됨",
+              "recording_stopped": "녹음 중지됨",
+              "registered": "등록됨",
+              "assist_rejected": "Assist 거부됨"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "dial": {
+      "name": "전화 걸기",
+      "description": "SIP 발신 통화를 시작합니다.",
+      "fields": {
+        "number": {
+          "name": "번호",
+          "description": "발신할 SIP 번호 또는 URI (예: 100 또는 sip:100@freepbx)."
+        },
+        "menu": {
+          "name": "IVR 메뉴",
+          "description": "통화에서 실행할 선택적 IVR 메뉴 설정."
+        },
+        "ring_timeout": {
+          "name": "수신 대기 시간",
+          "description": "통화를 취소하기 전 벨이 울리는 시간(초)."
+        },
+        "message": {
+          "name": "메시지",
+          "description": "전화가 연결되었을 때 TTS를 통해 안내할 메시지 텍스트."
+        },
+        "tts_engine": {
+          "name": "TTS 엔진",
+          "description": "메시지를 안내하는 데 사용할 TTS 엔진."
+        },
+        "language": {
+          "name": "언어",
+          "description": "TTS 재생에 사용할 선택적 언어 코드."
+        },
+        "tts_options": {
+          "name": "TTS 옵션",
+          "description": "음성 이름 등 추가적인 음성 설정."
+        }
+      }
+    },
+    "hangup": {
+      "name": "전화 끊기",
+      "description": "활성 SIP 통화를 종료하거나 수신 전화를 거절합니다.",
+      "fields": {
+        "sip_code": {
+          "name": "SIP 상태 코드",
+          "description": "수신 전화를 거절할 때 보낼 선택적 상태 코드 (예: 486 통화 중)."
+        }
+      }
+    },
+    "answer": {
+      "name": "전화 받기",
+      "description": "수신 중인 SIP 통화에 응답합니다.",
+      "fields": {
+        "menu": {
+          "name": "IVR 메뉴",
+          "description": "응답 시 시작할 선택적 IVR 메뉴 설정."
+        },
+        "message": {
+          "name": "메시지",
+          "description": "응답 후 TTS를 통해 안내할 메시지 텍스트."
+        },
+        "tts_engine": {
+          "name": "TTS 엔진",
+          "description": "메시지를 안내하는 데 사용할 TTS 엔진."
+        },
+        "language": {
+          "name": "언어",
+          "description": "TTS 재생에 사용할 선택적 언어 코드."
+        },
+        "tts_options": {
+          "name": "TTS 옵션",
+          "description": "음성 이름 등 추가적인 음성 설정."
+        }
+      }
+    },
+    "send_dtmf": {
+      "name": "DTMF 전송",
+      "description": "활성 SIP 통화에 DTMF 숫자를 전송합니다.",
+      "fields": {
+        "digits": {
+          "name": "숫자",
+          "description": "전송할 DTMF 숫자 (예: 123#)."
+        }
+      }
+    },
+    "start_recording": {
+      "name": "녹음 시작",
+      "description": "통화 오디오를 로컬 WAV 파일로 녹음합니다.",
+      "fields": {
+        "recording_file": {
+          "name": "녹음 파일 경로",
+          "description": "WAV 파일 경로(.wav로 끝나야 함). 상대 경로는 로컬 미디어 디렉터리 기준입니다. 허용된 디렉터리(allowlist_external_dirs, media_dirs, /media, /share) 안에 있어야 합니다. WAV가 아닌 기존 파일은 덮어쓰지 않습니다."
+        }
+      }
+    },
+    "stop_recording": {
+      "name": "녹음 중지",
+      "description": "진행 중인 통화 녹음을 중지합니다."
+    },
+    "start_assist": {
+      "name": "Assist 시작",
+      "description": "활성 통화를 Home Assistant 음성 어시스트 파이프라인에 연결하여 연속 대화를 지원합니다.",
+      "fields": {
+        "pipeline_id": {
+          "name": "Assist 파이프라인",
+          "description": "선택적 Assist 파이프라인 ID. 생략 시 기본 파이프라인을 사용합니다."
+        },
+        "conversation_id": {
+          "name": "대화 ID",
+          "description": "계속할 기존 대화 ID입니다. 동일한 대화 에이전트를 사용해야 하며, 만료된 세션은 새 대화로 시작될 수 있습니다."
+        },
+        "initial_prompt": {
+          "name": "초기 프롬프트",
+          "description": "수신 대기 전에 대화 에이전트로 전송할 텍스트입니다. 에이전트의 응답이 발신자에게 재생됩니다."
+        },
+        "system_prompt": {
+          "name": "시스템 프롬프트",
+          "description": "매 턴마다 대화 에이전트에 전달할 추가 지침입니다. 이 옵션만으로는 턴을 시작하거나 오디오를 재생하지 않습니다."
+        },
+        "max_turns": {
+          "name": "최대 턴 수",
+          "description": "세션 종료 전 최대 대화 턴 수. 0은 무제한입니다."
+        },
+        "max_silent_turns": {
+          "name": "최대 무음 턴 수",
+          "description": "연속으로 음성이 인식되지 않은 턴이 이 수에 도달하면 세션을 종료합니다."
+        },
+        "barge_in": {
+          "name": "끼어들기",
+          "description": "TTS 응답 중 말하여 끼어들기 허용 (pymicro_vad 필요; 기본 false; 에코 제거 없는 스피커폰에서 자기 트리거 위험)."
+        },
+        "silence_seconds": {
+          "name": "무음 종료 시간",
+          "description": "발화 종료로 판정할 무음 길이(초). Assist 기본값은 0.7이며, 전화선에서는 보통 1.0~1.5가 필요해 말이 중간에 끊기지 않습니다."
+        },
+        "noise_suppression": {
+          "name": "잡음 억제",
+          "description": "수신 음성에 적용할 잡음 억제 강도(0 = 끔, 4 = 최대). 협대역 G.711 회선의 잡음에 도움이 됩니다."
+        },
+        "turn_tone": {
+          "name": "턴 시작 신호음",
+          "description": "말할 차례가 되면 짧은 신호음을 재생합니다(기본값 false). TTS 이후 마이크가 열린 시점을 알립니다. barge-in으로 이미 발화가 잡힌 턴에서는 건너뜁니다."
+        },
+        "turn_tone_media": {
+          "name": "턴 시작 신호음 미디어",
+          "description": "기본 신호음 대신 턴 시작 신호음으로 재생할 Home Assistant 미디어입니다. 미디어 소스 ID(예: 미디어 브라우저에서 선택) 또는 URL입니다. 비워두면 기본 신호음을 사용합니다."
+        },
+        "processing_tone": {
+          "name": "처리 중 신호음",
+          "description": "음성이 인식된 순간부터 응답 오디오가 준비될 때까지 짧은 신호음을 반복 재생하여 LLM, 동작, TTS 대기 시간을 채웁니다(기본값 false). 응답 재생이 시작되면 바로 멈춥니다."
+        },
+        "processing_tone_media": {
+          "name": "처리 중 신호음 미디어",
+          "description": "기본 반복 신호음 대신 처리 중 신호음으로 반복 재생할 Home Assistant 미디어입니다. 미디어 소스 ID(예: 미디어 브라우저에서 선택) 또는 URL입니다. 비워두면 기본 신호음을 사용합니다."
+        },
+        "hangup_on_end": {
+          "name": "종료 시 끊기",
+          "description": "Assist 세션 종료 시 통화를 끊습니다."
+        },
+        "allow_llm_hangup": {
+          "name": "Assist의 통화 종료 허용",
+          "description": "Assist에 SIP 전용 통화 종료 도구를 제공합니다. 현재 턴과 음성 응답이 끝난 뒤 통화가 종료됩니다."
+        },
+        "interrupt_media": {
+          "name": "미디어 중단",
+          "description": "Assist가 듣기 또는 첫 응답 재생을 시작할 준비가 되면 현재 미디어 재생을 중지하고 버립니다. 파이프라인, LLM 및 TTS 준비 중에는 미디어가 계속 재생될 수 있습니다. false로 두면 현재 재생이 끝난 뒤 Assist의 첫 턴이 시작됩니다."
+        },
+        "allowed_callers": {
+          "name": "허용 발신자",
+          "description": "Assist를 시작할 수 있는 발신자 번호. 생략하면 제한 없음. Caller ID는 스푸핑될 수 있으므로 도어락 intent에는 PIN을 함께 쓰세요."
+        },
+        "contacts_only": {
+          "name": "연락처만 허용",
+          "description": "sip_contacts.json에 있는 발신자만 Assist를 시작할 수 있습니다. 허용 발신자와 함께 쓰면 둘 다 맞아야 합니다."
+        },
+        "pin": {
+          "name": "PIN",
+          "description": "선택 DTMF PIN. Assist 시작 전에 입력해야 합니다(# 또는 PIN 길이). 실패·타임아웃은 sip_assist_rejected를 내고 intent는 실행하지 않습니다."
+        }
+      }
+    }
+  },
+  "issues": {
+    "register_auth_failed": {
+      "title": "SIP 등록이 거부되었습니다",
+      "description": "`{server}` 가 `{username}` 등록을 거부했습니다 ({reason}). 통합 설정에서 사용자명과 비밀번호를 확인하세요. 재시도 간격은 자동으로 늘어나 서버가 이 IP를 차단하지 않습니다."
+    }
+  },
+  "selector": {
+    "codec_preference": {
+      "options": {
+        "auto": "자동 (G.722 → PCMU → PCMA)",
+        "g711_pcmu_first": "G.711 우선 (PCMU → PCMA → G.722)",
+        "g711_pcma_first": "G.711 우선, A-law 먼저 (PCMA → PCMU → G.722)",
+        "g711_only_pcmu_first": "G.711 전용 (PCMU → PCMA)",
+        "g711_only_pcma_first": "G.711 전용 (PCMA → PCMU)"
+      }
+    }
+  }
+}
