@@ -22,6 +22,10 @@ CONF_MAX_CALL_DURATION = "max_call_duration"
 CONF_ASSIST_USER = "assist_user"
 CONF_CODEC_PREFERENCE = "codec_preference"
 CONF_USE_OBSERVED_ADDRESS = "use_observed_address"
+# Automatic call recording (options).
+CONF_RECORDING_FORMAT = "recording_format"
+CONF_RECORDING_FOLDER = "recording_folder"
+CONF_RECORDING_RETENTION_DAYS = "recording_retention_days"
 
 # Defaults
 DEFAULT_PORT = 5060
@@ -31,6 +35,12 @@ DEFAULT_MEDIA_TIMEOUT = 30
 DEFAULT_MAX_CALL_DURATION = 3600
 DEFAULT_CODEC_PREFERENCE = "auto"
 DEFAULT_USE_OBSERVED_ADDRESS = False
+# Recording on/off is the "Record calls" switch; this is the file format:
+# video = .mp4 (audio and video), audio = .wav (audio only).
+RECORDING_FORMAT_OPTIONS = ("video", "audio")
+DEFAULT_RECORDING_FORMAT = "video"
+DEFAULT_RECORDING_FOLDER = "intercom"
+DEFAULT_RECORDING_RETENTION_DAYS = 30
 # Keys of sip_client.codecs.PRESETS (kept in sync by a test).
 CODEC_PREFERENCE_OPTIONS = (
     "auto",

@@ -44,7 +44,13 @@ from .const import (
     DEFAULT_USE_OBSERVED_ADDRESS,
     CONF_MAX_CALL_DURATION,
     CONF_CODEC_PREFERENCE,
+    CONF_RECORDING_FORMAT,
+    CONF_RECORDING_FOLDER,
+    CONF_RECORDING_RETENTION_DAYS,
     DEFAULT_CODEC_PREFERENCE,
+    DEFAULT_RECORDING_FORMAT,
+    DEFAULT_RECORDING_FOLDER,
+    DEFAULT_RECORDING_RETENTION_DAYS,
     DEFAULT_MEDIA_TIMEOUT,
     DEFAULT_MAX_CALL_DURATION,
     DOMAIN,
@@ -60,10 +66,13 @@ from .const import (
     LOGGER,
 )
 from .recording import (
+    auto_recording_name,
     close_recorder_slot,
     default_recording_dir,
+    delete_old_recordings,
     is_video_recording,
     RecordingPathError,
+    resolve_recording_path,
     validate_recording_target,
 )
 from .repairs import (
@@ -102,6 +111,99 @@ def _detach_recorder(client: SipClient, recorder: Any) -> None:
         client.remove_video_sink(on_video)
 
 
+async def async_start_recording(
+    hass: HomeAssistant, entry_id: str, data: dict[str, Any], target_file: str
+) -> bool:
+    """Start recording the call of one account to ``target_file``.
+
+    ``.mp4`` records audio and video, ``.wav`` the audio only. A recording
+    already running for the account is closed first. Returns False when the
+    file is not allowed or MP4 recording is not available.
+    """
+    from .av_recorder import AvRecorderSink, av_available
+    from .sip_client.audio import WavRecorderSink
+
+    client: SipClient = data["client"]
+    base_dir = default_recording_dir(hass.config.media_dirs, hass.config.path())
+    # Path policy does blocking filesystem I/O (realpath, isdir, stat).
+    try:
+        target_file = await hass.async_add_executor_job(
+            validate_recording_target,
+            str(target_file),
+            base_dir,
+            hass.config.config_dir,
+            _recording_extra_roots(hass),
+            list(hass.config.media_dirs.values()),
+        )
+    except RecordingPathError as err:
+        LOGGER.error("%s", err)
+        return False
+
+    video = is_video_recording(target_file)
+    if video and not av_available():
+        LOGGER.error(
+            "Recording %s needs PyAV (av) for MP4; use a .wav file for audio only",
+            target_file,
+        )
+        return False
+
+    old = close_recorder_slot(data)
+    if old is not None:
+        _detach_recorder(client, old)
+        await old.wait_closed()
+        _fire_recording_stopped(hass, entry_id, data)
+
+    if video:
+        # .mp4: audio and the call video (H.264 copied as is).
+        recorder = AvRecorderSink(
+            target_file,
+            sample_rate=client.codec.sample_rate,
+            video=client.config.video,
+        )
+        client.add_sink(recorder)
+        client.add_video_sink(recorder.on_video)
+    else:
+        recorder = WavRecorderSink(target_file, sample_rate=client.codec.sample_rate)
+        client.add_sink(recorder)
+    data["recorder"] = recorder
+    rec_data = {
+        "sip_account": data["config"].username,
+        "recording_file": target_file,
+    }
+    device_id = _sip_device_id(hass, entry_id)
+    if device_id:
+        rec_data["device_id"] = device_id
+    hass.bus.async_fire(EVENT_SIP_RECORDING_STARTED, rec_data)
+    async_dispatcher_send(
+        hass,
+        f"{DOMAIN}_event_{entry_id}",
+        EVENT_SIP_RECORDING_STARTED,
+        {"recording_file": target_file},
+    )
+    return True
+
+
+async def async_stop_recording(
+    hass: HomeAssistant, entry_id: str, data: dict[str, Any]
+) -> None:
+    """Stop the recording of one account, if one is running."""
+    recorder = close_recorder_slot(data)
+    if recorder is None:
+        return
+    _detach_recorder(data["client"], recorder)
+    await recorder.wait_closed()
+    _fire_recording_stopped(hass, entry_id, data)
+
+
+def _auto_recording_folder(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Folder of the automatic recordings (relative names go under media)."""
+    folder = str(
+        entry.options.get(CONF_RECORDING_FOLDER) or DEFAULT_RECORDING_FOLDER
+    ).strip() or DEFAULT_RECORDING_FOLDER
+    base_dir = default_recording_dir(hass.config.media_dirs, hass.config.path())
+    return resolve_recording_path(folder, base_dir)
+
+
 def _sip_device_id(hass: HomeAssistant, entry_id: str) -> str | None:
     """Return the device registry id for a SIP config entry, if created yet."""
     device = dr.async_get(hass).async_get_device_by_identifier(
@@ -120,6 +222,7 @@ PLATFORMS = [
 ]
 
 CONTACT_REFRESH_INTERVAL = datetime.timedelta(seconds=5)
+RECORDING_CLEANUP_INTERVAL = datetime.timedelta(hours=6)
 
 
 def load_contacts(hass: HomeAssistant) -> dict[str, Any] | None:
@@ -205,13 +308,6 @@ SERVICE_SEND_DTMF_SCHEMA = cv.make_entity_service_schema(
     }
 )
 
-SERVICE_RECORDING_SCHEMA = cv.make_entity_service_schema(
-    {
-        vol.Required("recording_file"): cv.string,
-    }
-)
-
-SERVICE_GENERIC_SCHEMA = cv.make_entity_service_schema({})
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -269,6 +365,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "last_registered_at": None,
         "contacts": contacts,
         "call_number": "",
+        # "Record calls" switch (restored by the switch entity).
+        "record_enabled": False,
     }
 
     await async_register_webrtc(hass)
@@ -298,6 +396,69 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_dispatcher_send(
             hass, f"{DOMAIN}_event_{entry.entry_id}", event_type, extra_data
         )
+
+    # Automatic recording of every call ("Record calls" switch, format from the
+    # options) and clean-up of the old recordings.
+    record_video = (
+        entry.options.get(CONF_RECORDING_FORMAT, DEFAULT_RECORDING_FORMAT) != "audio"
+    )
+    retention_days = int(
+        entry.options.get(
+            CONF_RECORDING_RETENTION_DAYS, DEFAULT_RECORDING_RETENTION_DAYS
+        )
+    )
+
+    def auto_record(incoming: bool, number: str) -> None:
+        if not entry.runtime_data.get("record_enabled"):
+            return
+        if entry.runtime_data.get("recorder") is not None:
+            return  # this call is already being recorded
+        import os
+
+        name = auto_recording_name(
+            datetime.datetime.now(), incoming, number, record_video
+        )
+        target = os.path.join(_auto_recording_folder(hass, entry), name)
+        hass.async_create_task(
+            async_start_recording(hass, entry.entry_id, entry.runtime_data, target)
+        )
+
+    async def clean_old_recordings(_now=None) -> None:
+        if retention_days <= 0:
+            return
+        folder = _auto_recording_folder(hass, entry)
+        try:
+            # Same rules as a recording: never outside the allowed folders.
+            await hass.async_add_executor_job(
+                validate_recording_target,
+                f"{folder}/check.wav",
+                folder,
+                hass.config.config_dir,
+                _recording_extra_roots(hass),
+                list(hass.config.media_dirs.values()),
+            )
+        except RecordingPathError as err:
+            LOGGER.warning("Old recordings not cleaned: %s", err)
+            return
+        deleted = await hass.async_add_executor_job(
+            delete_old_recordings, folder, retention_days
+        )
+        if deleted:
+            LOGGER.info(
+                "[%s] Deleted %d recordings older than %d days",
+                sip_config.username,
+                len(deleted),
+                retention_days,
+            )
+
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass, clean_old_recordings, RECORDING_CLEANUP_INTERVAL
+        )
+    )
+    entry.async_create_background_task(
+        hass, clean_old_recordings(), f"{DOMAIN} clean old recordings"
+    )
 
     # Callbacks implementation
     @callback
@@ -397,6 +558,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Alert the phones (not when do-not-disturb is on or it auto-answers).
         if not client.dnd and not auto_answer:
             hass.async_create_task(notifier.async_notify_incoming(caller_name))
+        # Record from the first ring (the video preview is included).
+        if not client.dnd:
+            auto_record(True, caller)
 
     @callback
     def on_call_connected() -> None:
@@ -406,6 +570,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         fire_sip_event(EVENT_SIP_CALL_CONNECTED)
         # Answered (here or elsewhere): remove the notification from the phones.
         hass.async_create_task(notifier.async_clear())
+        if entry.runtime_data.get("call_direction") == "outgoing":
+            auto_record(False, entry.runtime_data.get("call_number", ""))
 
     @callback
     def on_call_ended(reason: str = "local") -> None:
@@ -598,8 +764,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "hangup",
                 "answer",
                 "send_dtmf",
-                "start_recording",
-                "stop_recording",
             ]:
                 try:
                     hass.services.async_remove(DOMAIN, service)
@@ -748,115 +912,6 @@ async def async_register_services(hass: HomeAssistant) -> None:
             client: SipClient = data["client"]
             client.send_dtmf(digits)
 
-    async def handle_start_recording(call: ServiceCall) -> None:
-        recording_file = call.data["recording_file"]
-        targets = await get_client_entries(call)
-        if not targets:
-            return
-
-        from .av_recorder import AvRecorderSink, av_available
-        from .sip_client.audio import WavRecorderSink
-        import os
-
-        extra_roots = _recording_extra_roots(hass)
-        media_dirs = list(hass.config.media_dirs.values())
-        base_dir = default_recording_dir(hass.config.media_dirs, hass.config.path())
-
-        for entry_id, data in targets:
-            client: SipClient = data["client"]
-            target_file = recording_file
-
-            # Render template per target so they can use target-specific variables like username
-            if target_file:
-                try:
-                    from homeassistant.helpers import template
-
-                    target_file = template.Template(target_file, hass).async_render(
-                        variables={
-                            "username": data["config"].username,
-                            "entry_id": entry_id,
-                        }
-                    )
-                except Exception as err:
-                    LOGGER.error(
-                        "Failed to render recording file path template: %s", err
-                    )
-
-            # If there are multiple targets, append the username to avoid file clash
-            if len(targets) > 1 and target_file:
-                base, ext = os.path.splitext(target_file)
-                if data["config"].username not in target_file:
-                    target_file = f"{base}_{data['config'].username}{ext}"
-
-            # Path policy does blocking filesystem I/O (realpath, isdir, stat).
-            try:
-                target_file = await hass.async_add_executor_job(
-                    validate_recording_target,
-                    str(target_file),
-                    base_dir,
-                    hass.config.config_dir,
-                    extra_roots,
-                    media_dirs,
-                )
-            except RecordingPathError as err:
-                LOGGER.error("%s", err)
-                continue
-
-            video = is_video_recording(target_file)
-            if video and not av_available():
-                LOGGER.error(
-                    "Recording %s needs PyAV (av) for MP4; use a .wav file for audio only",
-                    target_file,
-                )
-                continue
-
-            old = close_recorder_slot(data)
-            if old is not None:
-                _detach_recorder(client, old)
-                await old.wait_closed()
-                _fire_recording_stopped(hass, entry_id, data)
-
-            if video:
-                # .mp4: audio and the call video (H.264 copied as is).
-                recorder = AvRecorderSink(
-                    target_file,
-                    sample_rate=client.codec.sample_rate,
-                    video=client.config.video,
-                )
-                client.add_sink(recorder)
-                client.add_video_sink(recorder.on_video)
-            else:
-                recorder = WavRecorderSink(
-                    target_file, sample_rate=client.codec.sample_rate
-                )
-                client.add_sink(recorder)
-            data["recorder"] = recorder
-            rec_data = {
-                "sip_account": data["config"].username,
-                "recording_file": target_file,
-            }
-            device_id = _sip_device_id(hass, entry_id)
-            if device_id:
-                rec_data["device_id"] = device_id
-            hass.bus.async_fire(EVENT_SIP_RECORDING_STARTED, rec_data)
-            async_dispatcher_send(
-                hass,
-                f"{DOMAIN}_event_{entry_id}",
-                EVENT_SIP_RECORDING_STARTED,
-                {"recording_file": target_file},
-            )
-
-    async def handle_stop_recording(call: ServiceCall) -> None:
-        targets = await get_client_entries(call)
-        for entry_id, data in targets:
-            client: SipClient = data["client"]
-            recorder = close_recorder_slot(data)
-            if recorder is None:
-                continue
-            _detach_recorder(client, recorder)
-            await recorder.wait_closed()
-            _fire_recording_stopped(hass, entry_id, data)
-
     # Register all services
     hass.services.async_register(
         DOMAIN, "dial", handle_dial, schema=SERVICE_DIAL_SCHEMA
@@ -869,14 +924,4 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, "send_dtmf", handle_send_dtmf, schema=SERVICE_SEND_DTMF_SCHEMA
-    )
-
-    hass.services.async_register(
-        DOMAIN,
-        "start_recording",
-        handle_start_recording,
-        schema=SERVICE_RECORDING_SCHEMA,
-    )
-    hass.services.async_register(
-        DOMAIN, "stop_recording", handle_stop_recording, schema=SERVICE_GENERIC_SCHEMA
     )

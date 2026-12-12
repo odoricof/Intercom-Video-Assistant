@@ -1,10 +1,26 @@
 {
   "services": {
-    "dial": { "service": "mdi:phone-outgoing" },
-    "hangup": { "service": "mdi:phone-hangup" },
-    "answer": { "service": "mdi:phone-incoming" },
-    "send_dtmf": { "service": "mdi:dialpad" },
-    "start_recording": { "service": "mdi:record-rec" },
-    "stop_recording": { "service": "mdi:stop" }
+    "dial": {
+      "service": "mdi:phone-outgoing"
+    },
+    "hangup": {
+      "service": "mdi:phone-hangup"
+    },
+    "answer": {
+      "service": "mdi:phone-incoming"
+    },
+    "send_dtmf": {
+      "service": "mdi:dialpad"
+    }
+  },
+  "entity": {
+    "switch": {
+      "record_calls": {
+        "default": "mdi:record",
+        "state": {
+          "on": "mdi:record-rec"
+        }
+      }
+    }
   }
 }

@@ -65,13 +65,19 @@
           "notify_enabled": "Notifica sul telefono alla chiamata in arrivo",
           "notify_path": "Pagina aperta da Rispondi (es. /lovelace/videocitofono)",
           "notify_exclude": "Telefoni da non avvisare",
-          "codec_preference": "Codec preferito"
+          "codec_preference": "Codec preferito",
+          "recording_format": "Formato delle registrazioni",
+          "recording_folder": "Cartella delle registrazioni",
+          "recording_retention_days": "Conserva le registrazioni per (giorni)"
         },
         "data_description": {
           "notify_enabled": "Invia a ogni telefono con l'app Home Assistant una notifica ad alta priorità con i pulsanti Rispondi e Rifiuta.",
           "notify_path": "Pagina della dashboard con la card SIP. Toccando Rispondi nella notifica si apre questa pagina.",
           "notify_exclude": "Telefoni che non devono ricevere la notifica di chiamata in arrivo.",
-          "codec_preference": "Sceglie quali codec audio proporre e in che ordine. Se le chiamate hanno l'audio in una sola direzione (per esempio con una FRITZ!Box che negozia G.722), scegli un'impostazione solo G.711. Salvando, l'account viene ricaricato."
+          "codec_preference": "Sceglie quali codec audio proporre e in che ordine. Se le chiamate hanno l'audio in una sola direzione (per esempio con una FRITZ!Box che negozia G.722), scegli un'impostazione solo G.711. Salvando, l'account viene ricaricato.",
+          "recording_format": "Formato delle registrazioni automatiche, fatte quando l'interruttore Registra chiamate è acceso: audio e video (.mp4) o solo audio (.wav). Ogni chiamata viene registrata dal primo squillo alla fine.",
+          "recording_folder": "Cartella delle registrazioni automatiche. Un nome relativo finisce nella cartella multimediale locale (es. intercom → /media/intercom), così le registrazioni si vedono in Media.",
+          "recording_retention_days": "Le registrazioni automatiche più vecchie vengono eliminate (controllo ogni 6 ore). 0 le conserva per sempre. Gli altri file della cartella non vengono mai eliminati."
         }
       }
     }
@@ -138,6 +144,9 @@
     "switch": {
       "dnd": {
         "name": "Non disturbare"
+      },
+      "record_calls": {
+        "name": "Registra chiamate"
       }
     },
     "button": {
@@ -211,20 +220,6 @@
           "description": "Cifre DTMF da inviare (per esempio 123#)."
         }
       }
-    },
-    "start_recording": {
-      "name": "Avvia registrazione",
-      "description": "Registra la chiamata in un file locale: .mp4 per audio e video, .wav per il solo audio.",
-      "fields": {
-        "recording_file": {
-          "name": "Percorso del file di registrazione",
-          "description": "Percorso del file di registrazione: .mp4 registra audio e video, .wav solo l'audio. I percorsi relativi partono dalla cartella multimediale locale. Deve trovarsi in una cartella consentita (allowlist_external_dirs, media_dirs, /media o /share). Un file esistente che non è una registrazione precedente non viene mai sovrascritto."
-        }
-      }
-    },
-    "stop_recording": {
-      "name": "Ferma registrazione",
-      "description": "Ferma la registrazione della chiamata in corso."
     }
   },
   "issues": {
@@ -241,6 +236,12 @@
         "g711_pcma_first": "Preferisci G.711, prima A-law (PCMA → PCMU → G.722)",
         "g711_only_pcmu_first": "Solo G.711 (PCMU → PCMA)",
         "g711_only_pcma_first": "Solo G.711 (PCMA → PCMU)"
+      }
+    },
+    "recording_format": {
+      "options": {
+        "video": "Audio e video (.mp4)",
+        "audio": "Solo audio (.wav)"
       }
     }
   }

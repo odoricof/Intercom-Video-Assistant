@@ -65,13 +65,19 @@
           "notify_enabled": "Phone notification on incoming call",
           "notify_path": "Page opened by Answer (e.g. /lovelace/intercom)",
           "notify_exclude": "Phones not to notify",
-          "codec_preference": "Codec preference"
+          "codec_preference": "Codec preference",
+          "recording_format": "Recording format",
+          "recording_folder": "Recordings folder",
+          "recording_retention_days": "Keep recordings for (days)"
         },
         "data_description": {
           "notify_enabled": "Send a high-priority notification with Answer and Decline buttons to every phone with the Home Assistant app.",
           "notify_path": "Dashboard page with the SIP card. Tapping Answer on the notification opens it.",
           "notify_exclude": "Phones that must not receive the incoming call notification.",
-          "codec_preference": "Choose which audio codecs are offered and in what order. If calls have one-way audio (for example on a FRITZ!Box negotiating G.722), pick a G.711-only preset. Saving reloads the account."
+          "codec_preference": "Choose which audio codecs are offered and in what order. If calls have one-way audio (for example on a FRITZ!Box negotiating G.722), pick a G.711-only preset. Saving reloads the account.",
+          "recording_format": "Format of the automatic recordings, made while the Record calls switch is on: audio and video (.mp4) or audio only (.wav). Every call is recorded from the first ring until it ends.",
+          "recording_folder": "Folder of the automatic recordings. A relative name goes under the local media folder (e.g. intercom → /media/intercom), so the recordings show up in Media.",
+          "recording_retention_days": "Automatic recordings older than this are deleted (checked every 6 hours). 0 keeps them forever. Other files in the folder are never deleted."
         }
       }
     }
@@ -138,6 +144,9 @@
     "switch": {
       "dnd": {
         "name": "Do Not Disturb"
+      },
+      "record_calls": {
+        "name": "Record calls"
       }
     },
     "button": {
@@ -211,20 +220,6 @@
           "description": "DTMF digits to send (e.g. 123#)."
         }
       }
-    },
-    "start_recording": {
-      "name": "Start recording",
-      "description": "Starts recording the call to a local file: .mp4 for audio and video, .wav for audio only.",
-      "fields": {
-        "recording_file": {
-          "name": "Recording file path",
-          "description": "Path of the recording file: .mp4 records audio and video, .wav audio only. Relative paths are under the local media directory. Must be inside an allowed directory (allowlist_external_dirs, media_dirs, /media, or /share). An existing file that is not a previous recording is never overwritten."
-        }
-      }
-    },
-    "stop_recording": {
-      "name": "Stop recording",
-      "description": "Stops the active call recording."
     }
   },
   "issues": {
@@ -241,6 +236,12 @@
         "g711_pcma_first": "G.711 preferred, A-law first (PCMA → PCMU → G.722)",
         "g711_only_pcmu_first": "G.711 only (PCMU → PCMA)",
         "g711_only_pcma_first": "G.711 only (PCMA → PCMU)"
+      }
+    },
+    "recording_format": {
+      "options": {
+        "video": "Audio and video (.mp4)",
+        "audio": "Audio only (.wav)"
       }
     }
   }

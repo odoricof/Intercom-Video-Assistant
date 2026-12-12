@@ -5,7 +5,10 @@ Kept free of Home Assistant imports so the SIP core tests can load it.
 
 from __future__ import annotations
 
+import datetime
 import os
+import re
+import time
 from typing import Any
 
 # Home Assistant OS mounts that are not always in allowlist_external_dirs.
@@ -111,7 +114,7 @@ def recording_target_error(path: str) -> str | None:
     unless it is already a recording of that kind or empty: the recorder creates its
     file before the first frame arrives, so a recording that never got audio
     (or crashed before the header was written) leaves a 0-byte file that a
-    new ``start_recording`` must be able to reuse. Does blocking I/O.
+    new recording must be able to reuse. Does blocking I/O.
     """
     if not path.lower().endswith(RECORDING_SUFFIXES):
         return "recording file must end in " + " or ".join(RECORDING_SUFFIXES)
@@ -204,3 +207,50 @@ def close_recorder_slot(data: dict[str, Any]) -> Any:
     if recorder is not None:
         recorder.close()
     return recorder
+
+
+# Automatic recordings: "2026-12-12_18-30-05_in_00800000000.mp4". Only files
+# with this exact shape are ever deleted by the clean-up.
+_AUTO_NAME = re.compile(
+    r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_(?:in|out)_[A-Za-z0-9._-]*\.(?:mp4|wav)$"
+)
+
+
+def auto_recording_name(
+    when: datetime.datetime, incoming: bool, number: str, video: bool
+) -> str:
+    """File name of an automatic recording (date, direction, number)."""
+    safe = re.sub(r"[^A-Za-z0-9._-]", "", str(number or ""))[:40].strip(".")
+    suffix = VIDEO_RECORDING_SUFFIX if video else RECORDING_SUFFIX
+    direction = "in" if incoming else "out"
+    return f"{when.strftime('%Y-%m-%d_%H-%M-%S')}_{direction}_{safe}{suffix}"
+
+
+def is_auto_recording(name: str) -> bool:
+    """True for a file name made by :func:`auto_recording_name`."""
+    return bool(_AUTO_NAME.match(name))
+
+
+def delete_old_recordings(
+    folder: str, max_age_days: int, now: float | None = None
+) -> list[str]:
+    """Delete automatic recordings older than ``max_age_days`` in ``folder``.
+
+    Only files whose name matches :func:`auto_recording_name` are touched,
+    never sub-folders or other files. Returns the deleted paths. Does blocking
+    I/O: run it in the executor.
+    """
+    if max_age_days <= 0 or not os.path.isdir(folder):
+        return []
+    limit = (time.time() if now is None else now) - max_age_days * 86400
+    deleted: list[str] = []
+    for entry in os.scandir(folder):
+        if not entry.is_file(follow_symlinks=False) or not is_auto_recording(entry.name):
+            continue
+        try:
+            if entry.stat(follow_symlinks=False).st_mtime < limit:
+                os.remove(entry.path)
+                deleted.append(entry.path)
+        except OSError:
+            continue
+    return deleted

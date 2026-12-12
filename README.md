@@ -23,32 +23,36 @@ through the same address you already use to reach Home Assistant.
   before answering.
 - Push notifications on incoming calls to every phone with the Companion app,
   with Answer / Decline buttons.
-- Call recording: `.mp4` with audio and video (the H.264 video is copied as is,
-  the audio is stored as AAC) or `.wav` with the audio only. Recordings saved
-  in a media folder show up in the Home Assistant media browser.
+- Automatic call recording, turned on and off with the **Record calls**
+  switch: every call is recorded from the first ring (the video preview is
+  included) until it ends, as `.mp4` with audio and video (the H.264 video is
+  copied as is, the audio is stored as AAC) or as `.wav` with the audio only.
+  Old recordings are deleted after a set number of days.
 - Lovelace card `custom:sip-webrtc-card` (registered automatically).
-- Actions: `sip.dial`, `sip.answer`, `sip.hangup`, `sip.send_dtmf`,
-  `sip.start_recording`, `sip.stop_recording`.
+- Actions: `sip.dial`, `sip.answer`, `sip.hangup`, `sip.send_dtmf`.
 
-## Recording example
+## Call recording
 
-Record every call from the moment it rings (the preview video is included):
+Turn recording on and off with the **Record calls** switch of the SIP device
+(it can also be switched by an automation, for example only at night). While
+it is on, every call is recorded from the first ring until it ends, answered
+or not. Turning it off during a call stops that recording.
 
-```yaml
-automation:
-  - alias: Record intercom calls
-    triggers:
-      - trigger: event
-        event_type: sip_incoming_call
-    actions:
-      - action: sip.start_recording
-        target:
-          entity_id: media_player.xxx
-        data:
-          recording_file: "/media/intercom/{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4"
-```
+The integration options (**Settings → Devices & services → SIP → Configure**)
+set how:
 
-The recording stops by itself when the call ends (or with `sip.stop_recording`).
+- **Recording format**: audio and video (`.mp4`, default) or audio only
+  (`.wav`).
+- **Recordings folder**: `intercom` by default, i.e. `/media/intercom`, so the
+  recordings show up in **Media**.
+- **Keep recordings for**: 30 days by default; older recordings are deleted
+  (checked every 6 hours). `0` keeps them forever. Only files named by the
+  integration (`2026-12-12_18-30-05_in_<number>.mp4`) are ever deleted.
+
+The events `sip_recording_started` (with the file name) and
+`sip_recording_stopped` can trigger automations, for example a notification
+with the recording. Only the audio coming from the intercom is recorded (the
+visitor's voice).
 
 ## Requirements
 

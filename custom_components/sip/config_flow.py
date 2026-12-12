@@ -13,6 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -45,6 +48,13 @@ from .const import (
     DEFAULT_USE_OBSERVED_ADDRESS,
     CODEC_PREFERENCE_OPTIONS,
     DEFAULT_CODEC_PREFERENCE,
+    CONF_RECORDING_FORMAT,
+    CONF_RECORDING_FOLDER,
+    CONF_RECORDING_RETENTION_DAYS,
+    DEFAULT_RECORDING_FORMAT,
+    DEFAULT_RECORDING_FOLDER,
+    DEFAULT_RECORDING_RETENTION_DAYS,
+    RECORDING_FORMAT_OPTIONS,
     DEFAULT_MEDIA_TIMEOUT,
     DEFAULT_MAX_CALL_DURATION,
 )
@@ -175,6 +185,34 @@ def _build_options_schema(
                     options=list(CODEC_PREFERENCE_OPTIONS),
                     mode=SelectSelectorMode.DROPDOWN,
                     translation_key=CONF_CODEC_PREFERENCE,
+                )
+            ),
+            vol.Optional(
+                CONF_RECORDING_FORMAT,
+                default=defaults.get(CONF_RECORDING_FORMAT, DEFAULT_RECORDING_FORMAT),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(RECORDING_FORMAT_OPTIONS),
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_RECORDING_FORMAT,
+                )
+            ),
+            vol.Optional(
+                CONF_RECORDING_FOLDER,
+                default=defaults.get(CONF_RECORDING_FOLDER, DEFAULT_RECORDING_FOLDER),
+            ): cv.string,
+            vol.Optional(
+                CONF_RECORDING_RETENTION_DAYS,
+                default=defaults.get(
+                    CONF_RECORDING_RETENTION_DAYS, DEFAULT_RECORDING_RETENTION_DAYS
+                ),
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    min=0,
+                    max=3650,
+                    step=1,
+                    mode=NumberSelectorMode.BOX,
+                    unit_of_measurement="d",
                 )
             ),
         }

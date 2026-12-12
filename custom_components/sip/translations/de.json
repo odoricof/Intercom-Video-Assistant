@@ -65,13 +65,19 @@
           "notify_enabled": "Handy-Benachrichtigung bei eingehendem Anruf",
           "notify_path": "Von Annehmen geöffnete Seite (z. B. /lovelace/intercom)",
           "notify_exclude": "Nicht zu benachrichtigende Handys",
-          "codec_preference": "Codec-Präferenz"
+          "codec_preference": "Codec-Präferenz",
+          "recording_format": "Aufnahmeformat",
+          "recording_folder": "Ordner der Aufnahmen",
+          "recording_retention_days": "Aufnahmen aufbewahren (Tage)"
         },
         "data_description": {
           "notify_enabled": "Sendet an jedes Handy mit der Home-Assistant-App eine Benachrichtigung mit hoher Priorität und den Schaltflächen Annehmen und Ablehnen.",
           "notify_path": "Dashboard-Seite mit der SIP-Karte. Tippen auf Annehmen in der Benachrichtigung öffnet sie.",
           "notify_exclude": "Handys, die die Benachrichtigung bei eingehendem Anruf nicht erhalten sollen.",
-          "codec_preference": "Legt fest, welche Audio-Codecs in welcher Reihenfolge angeboten werden. Bei einseitigem Audio (z. B. an einer FRITZ!Box, die G.722 aushandelt) wähle eine reine G.711-Voreinstellung. Beim Speichern wird das Konto neu geladen."
+          "codec_preference": "Legt fest, welche Audio-Codecs in welcher Reihenfolge angeboten werden. Bei einseitigem Audio (z. B. an einer FRITZ!Box, die G.722 aushandelt) wähle eine reine G.711-Voreinstellung. Beim Speichern wird das Konto neu geladen.",
+          "recording_format": "Format der automatischen Aufnahmen, solange der Schalter Anrufe aufzeichnen eingeschaltet ist: Audio und Video (.mp4) oder nur Audio (.wav). Jeder Anruf wird vom ersten Klingeln bis zum Ende aufgezeichnet.",
+          "recording_folder": "Ordner der automatischen Aufnahmen. Ein relativer Name liegt im lokalen Medienordner (z. B. intercom → /media/intercom), damit die Aufnahmen unter Medien erscheinen.",
+          "recording_retention_days": "Ältere automatische Aufnahmen werden gelöscht (Prüfung alle 6 Stunden). 0 behält sie für immer. Andere Dateien im Ordner werden nie gelöscht."
         }
       }
     }
@@ -138,6 +144,9 @@
     "switch": {
       "dnd": {
         "name": "Bitte nicht stören"
+      },
+      "record_calls": {
+        "name": "Anrufe aufzeichnen"
       }
     },
     "button": {
@@ -211,20 +220,6 @@
           "description": "Zu sendende DTMF-Ziffern (z. B. 123#)."
         }
       }
-    },
-    "start_recording": {
-      "name": "Aufnahme starten",
-      "description": "Startet die Aufzeichnung des Anrufs in eine lokale Datei: .mp4 für Audio und Video, .wav nur für Audio.",
-      "fields": {
-        "recording_file": {
-          "name": "Aufnahmedateipfad",
-          "description": "Pfad der Aufnahmedatei: .mp4 zeichnet Audio und Video auf, .wav nur Audio. Relative Pfade gelten ab dem lokalen Medienverzeichnis. Muss in einem erlaubten Verzeichnis liegen (allowlist_external_dirs, media_dirs, /media oder /share). Eine vorhandene Datei, die keine frühere Aufnahme ist, wird nie überschrieben."
-        }
-      }
-    },
-    "stop_recording": {
-      "name": "Aufnahme stoppen",
-      "description": "Stoppt die aktive Anrufaufzeichnung."
     }
   },
   "issues": {
@@ -241,6 +236,12 @@
         "g711_pcma_first": "G.711 bevorzugt, A-law zuerst (PCMA → PCMU → G.722)",
         "g711_only_pcmu_first": "Nur G.711 (PCMU → PCMA)",
         "g711_only_pcma_first": "Nur G.711 (PCMA → PCMU)"
+      }
+    },
+    "recording_format": {
+      "options": {
+        "video": "Audio und Video (.mp4)",
+        "audio": "Nur Audio (.wav)"
       }
     }
   }

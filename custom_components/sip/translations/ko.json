@@ -65,13 +65,19 @@
           "notify_enabled": "수신 통화 시 휴대폰 알림",
           "notify_path": "받기 버튼으로 열 페이지 (예: /lovelace/intercom)",
           "notify_exclude": "알림을 보내지 않을 휴대폰",
-          "codec_preference": "코덱 우선순위"
+          "codec_preference": "코덱 우선순위",
+          "recording_format": "녹화 형식",
+          "recording_folder": "녹화 폴더",
+          "recording_retention_days": "녹화 보관 기간(일)"
         },
         "data_description": {
           "notify_enabled": "Home Assistant 앱이 있는 모든 휴대폰에 받기·거절 버튼이 있는 높은 우선순위 알림을 보냅니다.",
           "notify_path": "SIP 카드가 있는 대시보드 페이지입니다. 알림의 받기를 누르면 열립니다.",
           "notify_exclude": "수신 통화 알림을 받지 않을 휴대폰.",
-          "codec_preference": "제공할 오디오 코덱과 순서를 선택합니다. 통화에서 한쪽 음성만 들리는 경우(예: G.722로 협상되는 FRITZ!Box) G.711 전용 프리셋을 선택하세요. 저장하면 계정이 다시 로드됩니다."
+          "codec_preference": "제공할 오디오 코덱과 순서를 선택합니다. 통화에서 한쪽 음성만 들리는 경우(예: G.722로 협상되는 FRITZ!Box) G.711 전용 프리셋을 선택하세요. 저장하면 계정이 다시 로드됩니다.",
+          "recording_format": "통화 녹화 스위치가 켜져 있을 때의 자동 녹화 형식: 오디오와 비디오(.mp4) 또는 오디오만(.wav). 모든 통화는 첫 벨소리부터 끝날 때까지 녹화됩니다.",
+          "recording_folder": "자동 녹화 폴더입니다. 상대 이름은 로컬 미디어 폴더 아래에 생성됩니다(예: intercom → /media/intercom). 녹화는 미디어에서 볼 수 있습니다.",
+          "recording_retention_days": "이보다 오래된 자동 녹화는 삭제됩니다(6시간마다 확인). 0이면 영구 보관합니다. 폴더의 다른 파일은 삭제되지 않습니다."
         }
       }
     }
@@ -138,6 +144,9 @@
     "switch": {
       "dnd": {
         "name": "방해 금지"
+      },
+      "record_calls": {
+        "name": "통화 녹화"
       }
     },
     "button": {
@@ -211,20 +220,6 @@
           "description": "전송할 DTMF 숫자 (예: 123#)."
         }
       }
-    },
-    "start_recording": {
-      "name": "녹음 시작",
-      "description": "통화를 로컬 파일로 녹화합니다: .mp4는 오디오와 비디오, .wav는 오디오만 녹음합니다.",
-      "fields": {
-        "recording_file": {
-          "name": "녹음 파일 경로",
-          "description": "녹화 파일 경로: .mp4는 오디오와 비디오를, .wav는 오디오만 녹음합니다. 상대 경로는 로컬 미디어 디렉터리 기준입니다. 허용된 디렉터리(allowlist_external_dirs, media_dirs, /media, /share) 안에 있어야 합니다. 이전 녹음이 아닌 기존 파일은 덮어쓰지 않습니다."
-        }
-      }
-    },
-    "stop_recording": {
-      "name": "녹음 중지",
-      "description": "진행 중인 통화 녹음을 중지합니다."
     }
   },
   "issues": {
@@ -241,6 +236,12 @@
         "g711_pcma_first": "G.711 우선, A-law 먼저 (PCMA → PCMU → G.722)",
         "g711_only_pcmu_first": "G.711 전용 (PCMU → PCMA)",
         "g711_only_pcma_first": "G.711 전용 (PCMA → PCMU)"
+      }
+    },
+    "recording_format": {
+      "options": {
+        "video": "오디오와 비디오(.mp4)",
+        "audio": "오디오만(.wav)"
       }
     }
   }

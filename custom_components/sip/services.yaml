@@ -64,25 +64,3 @@ send_dtmf:
       example: 123#
       selector:
         text: null
-start_recording:
-  name: Start Recording
-  description: 'Start recording the call to a local file: .mp4 for audio and video, .wav for audio only.'
-  target:
-    entity:
-      integration: sip
-      domain: media_player
-  fields:
-    recording_file:
-      name: Recording File Path
-      description: 'Path of the recording file: .mp4 records audio and video, .wav audio only (relative paths go under the local media directory). Supports Jinja templates and target variables.'
-      required: true
-      example: /media/intercom/call_{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4
-      selector:
-        text: null
-stop_recording:
-  name: Stop Recording
-  description: Stop active call recording.
-  target:
-    entity:
-      integration: sip
-      domain: media_player
