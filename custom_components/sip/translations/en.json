@@ -68,7 +68,12 @@
           "codec_preference": "Codec preference",
           "recording_format": "Recording format",
           "recording_folder": "Recordings folder",
-          "recording_retention_days": "Keep recordings for (days)"
+          "recording_retention_days": "Keep recordings for (days)",
+          "door_target": "Door opener: outdoor station SIP user",
+          "door_src_addr": "Door opener: sender address (hex)",
+          "door_dst_addr": "Door opener: door address (hex)",
+          "door_method": "Door opener: method",
+          "door_dtmf": "Door opener: DTMF fallback code"
         },
         "data_description": {
           "notify_enabled": "Send a high-priority notification with Answer and Decline buttons to every phone with the Home Assistant app.",
@@ -77,7 +82,12 @@
           "codec_preference": "Choose which audio codecs are offered and in what order. If calls have one-way audio (for example on a FRITZ!Box negotiating G.722), pick a G.711-only preset. Saving reloads the account.",
           "recording_format": "Format of the automatic recordings, made while the Record calls switch is on: audio and video (.mp4) or audio only (.wav). Every call is recorded from the first ring until it ends.",
           "recording_folder": "Folder of the automatic recordings. A relative name goes under the local media folder (e.g. intercom → /media/intercom), so the recordings show up in Media.",
-          "recording_retention_days": "Automatic recordings older than this are deleted (checked every 6 hours). 0 keeps them forever. Other files in the folder are never deleted."
+          "recording_retention_days": "Automatic recordings older than this are deleted (checked every 6 hours). 0 keeps them forever. Other files in the folder are never deleted.",
+          "door_target": "SIP user the OPEN_DOOR message is sent to (the outdoor station). Leave the defaults if they match your BPT system.",
+          "door_src_addr": "BPT address of the sender, as seen in your intercom's traffic. Hex, e.g. 00e70100.",
+          "door_dst_addr": "BPT address of the door (outdoor station). Hex, e.g. 00e00000.",
+          "door_method": "How the key button opens the door. Message = BPT OPEN_DOOR command (no call); DTMF = call the outdoor station and send a code.",
+          "door_dtmf": "DTMF code sent during the call. Used as a fallback when the OPEN_DOOR message is not accepted, and as the only method in DTMF mode. Leave empty for no fallback."
         }
       }
     }
@@ -155,6 +165,9 @@
       },
       "hangup": {
         "name": "Hang Up"
+      },
+      "open_door": {
+        "name": "Open door"
       }
     },
     "media_player": {
@@ -220,6 +233,24 @@
           "description": "DTMF digits to send (e.g. 123#)."
         }
       }
+    },
+    "open_door": {
+      "name": "Open door",
+      "description": "Open the door without calling (BPT OPEN_DOOR message).",
+      "fields": {
+        "src_addr": {
+          "name": "Sender address",
+          "description": "Sender BPT address (hex). Defaults to the option."
+        },
+        "dst_addr": {
+          "name": "Door address",
+          "description": "Door BPT address (hex). Defaults to the option."
+        },
+        "target": {
+          "name": "Outdoor station",
+          "description": "SIP user of the outdoor station. Defaults to the option."
+        }
+      }
     }
   },
   "issues": {
@@ -242,6 +273,12 @@
       "options": {
         "video": "Audio and video (.mp4)",
         "audio": "Audio only (.wav)"
+      }
+    },
+    "door_method": {
+      "options": {
+        "message": "BPT OPEN_DOOR message (no call)",
+        "dtmf": "Call and DTMF code"
       }
     }
   }

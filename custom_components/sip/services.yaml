@@ -64,3 +64,25 @@ send_dtmf:
       example: 123#
       selector:
         text: null
+open_door:
+  description: Open the door with the BPT OPEN_DOOR command (SIP MESSAGE, without calling). Uses the addresses from the integration options unless overridden here.
+  target:
+    entity:
+      integration: sip
+      domain: media_player
+  fields:
+    src_addr:
+      description: Sender BPT address (hex). Defaults to the option.
+      example: 00e70100
+      selector:
+        text: null
+    dst_addr:
+      description: Door BPT address (hex). Defaults to the option.
+      example: 00e00000
+      selector:
+        text: null
+    target:
+      description: SIP user of the outdoor station. Defaults to the option.
+      example: 00800000000
+      selector:
+        text: null

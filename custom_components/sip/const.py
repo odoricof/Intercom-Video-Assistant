@@ -24,6 +24,12 @@ CONF_CODEC_PREFERENCE = "codec_preference"
 CONF_USE_OBSERVED_ADDRESS = "use_observed_address"
 # Automatic call recording (options).
 CONF_RECORDING_FORMAT = "recording_format"
+# Apriporta BPT (SIP MESSAGE OPEN_DOOR, senza chiamare).
+CONF_DOOR_SRC_ADDR = "door_src_addr"
+CONF_DOOR_DST_ADDR = "door_dst_addr"
+CONF_DOOR_TARGET = "door_target"
+CONF_DOOR_METHOD = "door_method"
+CONF_DOOR_DTMF = "door_dtmf"
 CONF_RECORDING_FOLDER = "recording_folder"
 CONF_RECORDING_RETENTION_DAYS = "recording_retention_days"
 
@@ -41,6 +47,15 @@ RECORDING_FORMAT_OPTIONS = ("video", "audio")
 DEFAULT_RECORDING_FORMAT = "video"
 DEFAULT_RECORDING_FOLDER = "intercom"
 DEFAULT_RECORDING_RETENTION_DAYS = 30
+# Valori ricavati dall'app BPT: adattali al tuo impianto.
+DEFAULT_DOOR_SRC_ADDR = "00e70100"
+DEFAULT_DOOR_DST_ADDR = "00e00000"
+DEFAULT_DOOR_TARGET = "00800000000"
+# message = prova OPEN_DOOR e poi ripiega sul DTMF; dtmf = solo chiamata+DTMF.
+DOOR_METHOD_OPTIONS = ("message", "dtmf")
+DEFAULT_DOOR_METHOD = "message"
+# Codice DTMF di ripiego / per il metodo dtmf. Vuoto = nessun ripiego.
+DEFAULT_DOOR_DTMF = ""
 # Keys of sip_client.codecs.PRESETS (kept in sync by a test).
 CODEC_PREFERENCE_OPTIONS = (
     "auto",

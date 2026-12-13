@@ -65,6 +65,7 @@ from .const import (
     EVENT_SIP_STATE_CHANGED,
     LOGGER,
 )
+from .door import async_open_door as async_open_door_full
 from .recording import (
     auto_recording_name,
     close_recorder_slot,
@@ -305,6 +306,14 @@ SERVICE_ANSWER_SCHEMA = cv.make_entity_service_schema({})
 SERVICE_SEND_DTMF_SCHEMA = cv.make_entity_service_schema(
     {
         vol.Required("digits"): cv.string,
+    }
+)
+
+SERVICE_OPEN_DOOR_SCHEMA = cv.make_entity_service_schema(
+    {
+        vol.Optional("src_addr"): cv.string,
+        vol.Optional("dst_addr"): cv.string,
+        vol.Optional("target"): cv.string,
     }
 )
 
@@ -764,6 +773,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 "hangup",
                 "answer",
                 "send_dtmf",
+                "open_door",
             ]:
                 try:
                     hass.services.async_remove(DOMAIN, service)
@@ -912,6 +922,16 @@ async def async_register_services(hass: HomeAssistant) -> None:
             client: SipClient = data["client"]
             client.send_dtmf(digits)
 
+    async def handle_open_door(call: ServiceCall) -> None:
+        overrides = {
+            k: call.data[k]
+            for k in ("src_addr", "dst_addr", "target")
+            if k in call.data
+        }
+        targets = await get_client_entries(call)
+        for entry_id, data in targets:
+            await async_open_door_full(hass, entry_id, data, overrides)
+
     # Register all services
     hass.services.async_register(
         DOMAIN, "dial", handle_dial, schema=SERVICE_DIAL_SCHEMA
@@ -924,4 +944,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, "send_dtmf", handle_send_dtmf, schema=SERVICE_SEND_DTMF_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, "open_door", handle_open_door, schema=SERVICE_OPEN_DOOR_SCHEMA
     )

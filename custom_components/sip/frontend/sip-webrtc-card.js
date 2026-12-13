@@ -11,8 +11,14 @@
  * ring: true                             (facoltativo, suoneria nel browser sulle chiamate in arrivo; false per disattivarla)
  * popup: true                            (facoltativo, a chiamata in arrivo apre da sola la pagina con questa card; false per disattivarlo)
  * preview: true                          (facoltativo, mostra il video mentre squilla, prima di rispondere; false per disattivarlo)
- * dtmf:                                  (facoltativo, tasti rapidi)
- *   - { label: Apri, digits: "#" }
+ *                                         (l'apriporta e il suo metodo si impostano nelle opzioni dell'integrazione)
+ *
+ * Pulsanti (tutti uguali, larghi come la card, con l'icona al centro):
+ *   in attesa        -> Apriporta (chiave) e Guarda (occhio, chiama il videocitofono)
+ *   chiamata arrivo  -> Apriporta, Rispondi (cornetta sollevata) e Rifiuta (cornetta abbassata)
+ *   in conversazione -> Apriporta e Termina (cornetta abbassata)
+ * L'apriporta durante la conversazione manda il codice; senza conversazione la card risponde
+ * (o chiama il videocitofono), manda il codice e riaggancia da sola.
  *
  * Audio e video viaggiano dentro il WebSocket di Home Assistant (niente WebRTC):
  * funzionano quindi anche da fuori casa, attraverso il tunnel.
@@ -23,6 +29,16 @@
  */
 const MIC_BLOCK_SECONDS = 0.04;
 const POPUP_KEY = "sip-webrtc-card-page";
+// Icone Material Design (24x24). La cornetta sollevata e' quella di "phone" ruotata
+// per stare inclinata come sui videocitofoni (bassa a sinistra, alta a destra).
+const MDI_PHONE =
+  "M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21A17,17 0 0,1 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z";
+const ICONS = {
+  key: '<path d="M7,14A2,2 0 0,1 5,12A2,2 0 0,1 7,10A2,2 0 0,1 9,12A2,2 0 0,1 7,14M12.65,10C11.83,7.67 9.61,6 7,6A6,6 0 0,0 1,12A6,6 0 0,0 7,18C9.61,18 11.83,16.33 12.65,14H17V18H21V14H23V10H12.65Z"/>',
+  eye: '<path d="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z"/>',
+  answer: `<path transform="rotate(100 12 12)" d="${MDI_PHONE}"/>`,
+  hangup: '<path d="M12,9C10.4,9 8.85,9.25 7.4,9.72V12.82C7.4,13.22 7.17,13.56 6.84,13.72C5.86,14.21 4.97,14.84 4.17,15.57C4,15.75 3.75,15.86 3.5,15.86C3.2,15.86 2.95,15.74 2.77,15.56L0.29,13.08C0.11,12.9 0,12.65 0,12.38C0,12.1 0.11,11.85 0.29,11.67C3.34,8.77 7.46,7 12,7C16.54,7 20.66,8.77 23.71,11.67C23.89,11.85 24,12.1 24,12.38C24,12.65 23.89,12.9 23.71,13.08L21.23,15.56C21.05,15.74 20.8,15.86 20.5,15.86C20.25,15.86 20,15.75 19.82,15.57C19.03,14.84 18.14,14.21 17.16,13.72C16.83,13.56 16.6,13.22 16.6,12.82V9.72C15.15,9.25 13.6,9 12,9Z"/>',
+};
 
 // Apertura automatica: il file della card viene caricato da Home Assistant su ogni pagina,
 // quindi qui si controlla ogni secondo se c'e' una chiamata in arrivo e, se l'app e' in
@@ -250,22 +266,36 @@ class SipWebrtcCard extends HTMLElement {
         #video { overflow: hidden; background: #000; }
         #video canvas { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #000; }
         #video img { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #000; }
-        .row { display: flex; gap: 8px; flex-wrap: wrap; }
-        button { flex: 1; padding: 12px; border: 0; border-radius: 8px; cursor: pointer;
-                 font-size: 1rem; color: white; background: var(--primary-color); }
-        button.stop { background: var(--error-color); }
-        button.ok { background: var(--success-color, #43a047); }
-        button.sec { background: var(--secondary-text-color); }
-        button:disabled { opacity: .5; cursor: default; }
-        .msg { margin-top: 8px; color: var(--secondary-text-color); min-height: 1.2em; }
+        .buttons { display: flex; flex-direction: column; gap: 10px; }
+        .btn { display: flex; align-items: center; justify-content: center; width: 100%;
+               height: 56px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+               color: #fff; -webkit-tap-highlight-color: transparent; }
+        .btn svg { width: 32px; height: 32px; fill: currentColor; }
+        .btn:active { filter: brightness(0.9); }
+        .btn:disabled { opacity: .5; cursor: default; }
+        /* azzurro spento di Home Assistant */
+        .door { background: #5f87a6;
+                background: color-mix(in srgb, var(--primary-color, #03a9f4) 35%, #6c7a89); }
+        .green { background: var(--success-color, #43a047); }
+        .red { background: var(--error-color, #db4437); }
+        .msg { margin-top: 10px; color: var(--secondary-text-color); min-height: 1.2em; text-align: center; }
+        .link { display: block; margin: 8px auto 0; padding: 4px 8px; border: 0; background: none;
+                color: var(--primary-color); cursor: pointer; font-size: .9rem; }
       </style>
       <ha-card>
         <div id="video"></div>
         <div class="body">
-          <div class="row" id="controls"></div>
+          <div class="buttons" id="controls"></div>
           <div class="msg" id="msg"></div>
+          <div id="extra"></div>
         </div>
       </ha-card>`;
+  }
+
+  _button(id, cls, icon, label, disabled) {
+    return `<button class="btn ${cls}" id="${id}" title="${label}" aria-label="${label}" ${
+      disabled ? "disabled" : ""
+    }><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg></button>`;
   }
 
   _render(message) {
@@ -275,48 +305,67 @@ class SipWebrtcCard extends HTMLElement {
     const live = this._state === "live";
     const ringing = this._state === "idle" && !!this._incoming;
     this._root.querySelector("ha-card").setAttribute("header", c.name || "Videocitofono");
-    const dtmf = (c.dtmf || [])
-      .map((b, i) => `<button class="sec" data-dtmf="${i}" ${live ? "" : "disabled"}>${this._esc(b.label)}</button>`)
-      .join("");
-    let buttons;
+    // Apriporta sempre in alto; sotto i pulsanti della chiamata.
+    let buttons = this._button("door", "door", "key", "Apri porta", this._doorBusy);
     if (live || busy) {
-      buttons = `<button class="stop" id="stop">Termina</button>`;
+      buttons += this._button("stop", "red", "hangup", "Termina");
     } else if (ringing) {
-      buttons = `<button class="ok" id="answer">Rispondi</button>
-                 <button class="stop" id="decline">Rifiuta</button>`;
+      buttons += this._button("answer", "green", "answer", "Rispondi", this._doorBusy);
+      buttons += this._button("decline", "red", "hangup", "Rifiuta", this._doorBusy);
     } else {
-      buttons = `<button id="start">Chiama e parla</button>`;
-    }
-    if (!live && !busy && this._canAskNotify()) {
-      buttons += `<button class="sec" id="notif">Attiva avvisi sul PC</button>`;
+      buttons += this._button("start", "green", "eye", "Guarda", this._doorBusy || !c.number);
     }
     let text = message;
     if (!text) {
-      if (live) text = "In linea";
+      if (this._doorBusy) text = "Apertura porta...";
+      else if (live) text = "In linea";
       else if (busy) text = "Connessione...";
       else if (ringing) text = `Chiamata in arrivo${this._caller ? " da " + this._caller : ""}`;
       else text = "";
     }
-    this._root.getElementById("controls").innerHTML = buttons + dtmf;
+    this._root.getElementById("controls").innerHTML = buttons;
     this._root.getElementById("msg").textContent = text;
+    const extra = this._root.getElementById("extra");
+    extra.innerHTML =
+      !live && !busy && this._canAskNotify()
+        ? `<button class="link" id="notif">Attiva avvisi sul PC</button>`
+        : "";
     const start = this._root.getElementById("start");
     const answer = this._root.getElementById("answer");
     const decline = this._root.getElementById("decline");
     const stop = this._root.getElementById("stop");
+    const door = this._root.getElementById("door");
     const notif = this._root.getElementById("notif");
     if (notif) {
       notif.onclick = () => {
         Notification.requestPermission().then(() => this._render());
       };
     }
+    if (door) door.onclick = () => this._openDoor();
     if (start) start.onclick = () => this._connect(false);
     if (answer) answer.onclick = () => this._connect(true);
     if (decline) decline.onclick = () => this._decline();
     if (stop) stop.onclick = () => this._stop();
-    this._root.querySelectorAll("[data-dtmf]").forEach((el) => {
-      el.onclick = () => this._sendDtmf(c.dtmf[Number(el.dataset.dtmf)].digits);
-    });
     this._updateRing();
+  }
+
+  // -- apriporta --------------------------------------------------------------
+  async _openDoor() {
+    const c = this._config;
+    if (this._doorBusy) return;
+    // Tutta la logica (comando OPEN_DOOR, eventuale ripiego su chiamata+DTMF)
+    // sta nell'integrazione: la card chiama l'azione e aspetta l'esito reale.
+    this._doorBusy = true;
+    this._render();
+    let message = "Porta aperta";
+    try {
+      await this._hass.callService("sip", "open_door", {}, { entity_id: c.media_player });
+    } catch (err) {
+      message = `Errore apriporta: ${(err && (err.message || err.error)) || err}`;
+    }
+    this._doorBusy = false;
+    // Durante una chiamata lo stato "In linea" resta; a riposo mostra l'esito.
+    this._render(this._state === "live" ? undefined : message);
   }
 
   _showFrame(b64) {

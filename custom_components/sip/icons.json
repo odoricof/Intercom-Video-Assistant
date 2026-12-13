@@ -11,6 +11,9 @@
     },
     "send_dtmf": {
       "service": "mdi:dialpad"
+    },
+    "open_door": {
+      "service": "mdi:door-open"
     }
   },
   "entity": {

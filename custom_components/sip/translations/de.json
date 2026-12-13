@@ -68,7 +68,12 @@
           "codec_preference": "Codec-Präferenz",
           "recording_format": "Aufnahmeformat",
           "recording_folder": "Ordner der Aufnahmen",
-          "recording_retention_days": "Aufnahmen aufbewahren (Tage)"
+          "recording_retention_days": "Aufnahmen aufbewahren (Tage)",
+          "door_target": "Türöffner: SIP-Benutzer der Außenstation",
+          "door_src_addr": "Türöffner: Absenderadresse (hex)",
+          "door_dst_addr": "Türöffner: Türadresse (hex)",
+          "door_method": "Türöffner: Methode",
+          "door_dtmf": "Türöffner: DTMF-Ersatzcode"
         },
         "data_description": {
           "notify_enabled": "Sendet an jedes Handy mit der Home-Assistant-App eine Benachrichtigung mit hoher Priorität und den Schaltflächen Annehmen und Ablehnen.",
@@ -77,7 +82,12 @@
           "codec_preference": "Legt fest, welche Audio-Codecs in welcher Reihenfolge angeboten werden. Bei einseitigem Audio (z. B. an einer FRITZ!Box, die G.722 aushandelt) wähle eine reine G.711-Voreinstellung. Beim Speichern wird das Konto neu geladen.",
           "recording_format": "Format der automatischen Aufnahmen, solange der Schalter Anrufe aufzeichnen eingeschaltet ist: Audio und Video (.mp4) oder nur Audio (.wav). Jeder Anruf wird vom ersten Klingeln bis zum Ende aufgezeichnet.",
           "recording_folder": "Ordner der automatischen Aufnahmen. Ein relativer Name liegt im lokalen Medienordner (z. B. intercom → /media/intercom), damit die Aufnahmen unter Medien erscheinen.",
-          "recording_retention_days": "Ältere automatische Aufnahmen werden gelöscht (Prüfung alle 6 Stunden). 0 behält sie für immer. Andere Dateien im Ordner werden nie gelöscht."
+          "recording_retention_days": "Ältere automatische Aufnahmen werden gelöscht (Prüfung alle 6 Stunden). 0 behält sie für immer. Andere Dateien im Ordner werden nie gelöscht.",
+          "door_target": "SIP-Benutzer, an den der OPEN_DOOR-Befehl gesendet wird (die Außenstation). Standardwerte lassen, wenn sie zu deinem BPT-System passen.",
+          "door_src_addr": "BPT-Adresse des Absenders, wie im Verkehr der Türstation sichtbar. Hex, z. B. 00e70100.",
+          "door_dst_addr": "BPT-Adresse der Tür (Außenstation). Hex, z. B. 00e00000.",
+          "door_method": "Wie die Schlüssel-Taste die Tür öffnet. Nachricht = BPT-OPEN_DOOR-Befehl (ohne Anruf); DTMF = Außenstation anrufen und Code senden.",
+          "door_dtmf": "DTMF-Code, der während des Anrufs gesendet wird. Dient als Rückfall, wenn der OPEN_DOOR-Befehl nicht akzeptiert wird, und als einzige Methode im DTMF-Modus. Leer = kein Rückfall."
         }
       }
     }
@@ -155,6 +165,9 @@
       },
       "hangup": {
         "name": "Auflegen"
+      },
+      "open_door": {
+        "name": "Tür öffnen"
       }
     },
     "media_player": {
@@ -220,6 +233,24 @@
           "description": "Zu sendende DTMF-Ziffern (z. B. 123#)."
         }
       }
+    },
+    "open_door": {
+      "name": "Tür öffnen",
+      "description": "Öffnet die Tür ohne Anruf (BPT-OPEN_DOOR-Befehl).",
+      "fields": {
+        "src_addr": {
+          "name": "Absenderadresse",
+          "description": "BPT-Adresse des Absenders (hex). Sonst die Option."
+        },
+        "dst_addr": {
+          "name": "Türadresse",
+          "description": "BPT-Adresse der Tür (hex). Sonst die Option."
+        },
+        "target": {
+          "name": "Außenstation",
+          "description": "SIP-Benutzer der Außenstation. Sonst die Option."
+        }
+      }
     }
   },
   "issues": {
@@ -242,6 +273,12 @@
       "options": {
         "video": "Audio und Video (.mp4)",
         "audio": "Nur Audio (.wav)"
+      }
+    },
+    "door_method": {
+      "options": {
+        "message": "BPT-OPEN_DOOR-Nachricht (ohne Anruf)",
+        "dtmf": "Anruf und DTMF-Code"
       }
     }
   }

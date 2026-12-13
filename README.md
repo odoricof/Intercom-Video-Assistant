@@ -28,8 +28,13 @@ through the same address you already use to reach Home Assistant.
   included) until it ends, as `.mp4` with audio and video (the H.264 video is
   copied as is, the audio is stored as AAC) or as `.wav` with the audio only.
   Old recordings are deleted after a set number of days.
+- Door opener without calling, for BPT/CAME intercoms: a single SIP MESSAGE
+  (`OPEN_DOOR`) sent over the local network, so it works even with no internet.
+  Available as an **Open door** button entity, the `sip.open_door` action and
+  the card's key button, with an automatic fallback to call + DTMF.
 - Lovelace card `custom:sip-webrtc-card` (registered automatically).
-- Actions: `sip.dial`, `sip.answer`, `sip.hangup`, `sip.send_dtmf`.
+- Actions: `sip.dial`, `sip.answer`, `sip.hangup`, `sip.send_dtmf`,
+  `sip.open_door`.
 
 ## Call recording
 
@@ -53,6 +58,31 @@ The events `sip_recording_started` (with the file name) and
 `sip_recording_stopped` can trigger automations, for example a notification
 with the recording. Only the audio coming from the intercom is recorded (the
 visitor's voice).
+
+## Door opener (BPT/CAME)
+
+BPT/CAME intercoms open the door with a SIP `MESSAGE` carrying an XML
+`OPEN_DOOR` command, sent to the outdoor station over the local network — no
+call and no internet needed. The integration sends the same message with the
+`sip.open_door` action, and the card's **key** button uses it in every state.
+
+Everything is set in the integration options (**Settings → Devices & services →
+SIP → Configure**):
+
+- **Door opener: method** — *Message* (BPT `OPEN_DOOR`, no call) or *Call and
+  DTMF code*.
+- **Door opener: outdoor station SIP user** — who the message is sent to, and
+  the number called in DTMF mode (e.g. `00800000000`).
+- **Door opener: sender address (hex)** — the `src_addr`, e.g. `00e70100`.
+- **Door opener: door address (hex)** — the `dst_addr`, e.g. `00e00000`.
+- **Door opener: DTMF fallback code** — the code sent during a call. Used as a
+  fallback when the `OPEN_DOOR` message is refused, and as the only method in
+  DTMF mode. Leave empty for no fallback.
+
+Find the addresses by watching the traffic of your own intercom or app; the
+defaults are the values captured on one system, so change them to match yours.
+The **Open door** button, the `sip.open_door` action and the card's key button
+all run the same logic and report the real outcome.
 
 ## Requirements
 

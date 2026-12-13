@@ -13,6 +13,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
+from .door import async_open_door
 from .helpers import build_device_info
 from .sip_client.sip_client import SipClient, SipState
 
@@ -30,6 +31,7 @@ async def async_setup_entry(
         [
             SipAnswerButton(entry, entry_data),
             SipHangupButton(entry, entry_data),
+            SipOpenDoorButton(entry, entry_data),
         ]
     )
 
@@ -135,3 +137,24 @@ class SipHangupButton(SipCallButton):
             self.entry.entry_id,
             self._client.state,
         )
+
+
+class SipOpenDoorButton(SipCallButton):
+    """Button to open the door (OPEN_DOOR command, with DTMF fallback)."""
+
+    _attr_icon = "mdi:door-open"
+    _attr_translation_key = "open_door"
+
+    def __init__(self, entry: ConfigEntry, entry_data: dict[str, Any]) -> None:
+        """Initialize the open-door button."""
+        super().__init__(entry, entry_data)
+        self._attr_unique_id = f"{entry.entry_id}_open_door"
+
+    @property
+    def _can_press(self) -> bool:
+        """The door can be opened whenever the client is registered."""
+        return self._client.registered
+
+    async def async_press(self) -> None:
+        """Press the button to open the door."""
+        await async_open_door(self.hass, self.entry.entry_id, self.entry_data)

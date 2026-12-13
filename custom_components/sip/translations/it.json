@@ -68,7 +68,12 @@
           "codec_preference": "Codec preferito",
           "recording_format": "Formato delle registrazioni",
           "recording_folder": "Cartella delle registrazioni",
-          "recording_retention_days": "Conserva le registrazioni per (giorni)"
+          "recording_retention_days": "Conserva le registrazioni per (giorni)",
+          "door_target": "Apriporta: utente SIP del posto esterno",
+          "door_src_addr": "Apriporta: indirizzo mittente (hex)",
+          "door_dst_addr": "Apriporta: indirizzo porta (hex)",
+          "door_method": "Apriporta: metodo",
+          "door_dtmf": "Apriporta: codice DTMF di ripiego"
         },
         "data_description": {
           "notify_enabled": "Invia a ogni telefono con l'app Home Assistant una notifica ad alta priorità con i pulsanti Rispondi e Rifiuta.",
@@ -77,7 +82,12 @@
           "codec_preference": "Sceglie quali codec audio proporre e in che ordine. Se le chiamate hanno l'audio in una sola direzione (per esempio con una FRITZ!Box che negozia G.722), scegli un'impostazione solo G.711. Salvando, l'account viene ricaricato.",
           "recording_format": "Formato delle registrazioni automatiche, fatte quando l'interruttore Registra chiamate è acceso: audio e video (.mp4) o solo audio (.wav). Ogni chiamata viene registrata dal primo squillo alla fine.",
           "recording_folder": "Cartella delle registrazioni automatiche. Un nome relativo finisce nella cartella multimediale locale (es. intercom → /media/intercom), così le registrazioni si vedono in Media.",
-          "recording_retention_days": "Le registrazioni automatiche più vecchie vengono eliminate (controllo ogni 6 ore). 0 le conserva per sempre. Gli altri file della cartella non vengono mai eliminati."
+          "recording_retention_days": "Le registrazioni automatiche più vecchie vengono eliminate (controllo ogni 6 ore). 0 le conserva per sempre. Gli altri file della cartella non vengono mai eliminati.",
+          "door_target": "Utente SIP a cui viene inviato il comando OPEN_DOOR (il posto esterno). Lascia i valori predefiniti se corrispondono al tuo impianto BPT.",
+          "door_src_addr": "Indirizzo BPT del mittente, come si vede nel traffico del videocitofono. Esadecimale, es. 00e70100.",
+          "door_dst_addr": "Indirizzo BPT della porta (posto esterno). Esadecimale, es. 00e00000.",
+          "door_method": "Come il pulsante chiave apre la porta. Messaggio = comando BPT OPEN_DOOR (senza chiamare); DTMF = chiama il posto esterno e invia un codice.",
+          "door_dtmf": "Codice DTMF inviato durante la chiamata. Usato come ripiego quando il comando OPEN_DOOR non viene accettato, e come unico metodo in modalità DTMF. Vuoto = nessun ripiego."
         }
       }
     }
@@ -155,6 +165,9 @@
       },
       "hangup": {
         "name": "Riaggancia"
+      },
+      "open_door": {
+        "name": "Apri porta"
       }
     },
     "media_player": {
@@ -220,6 +233,24 @@
           "description": "Cifre DTMF da inviare (per esempio 123#)."
         }
       }
+    },
+    "open_door": {
+      "name": "Apri porta",
+      "description": "Apre la porta senza chiamare (comando BPT OPEN_DOOR).",
+      "fields": {
+        "src_addr": {
+          "name": "Indirizzo mittente",
+          "description": "Indirizzo BPT del mittente (hex). Se vuoto usa l'opzione."
+        },
+        "dst_addr": {
+          "name": "Indirizzo porta",
+          "description": "Indirizzo BPT della porta (hex). Se vuoto usa l'opzione."
+        },
+        "target": {
+          "name": "Posto esterno",
+          "description": "Utente SIP del posto esterno. Se vuoto usa l'opzione."
+        }
+      }
     }
   },
   "issues": {
@@ -242,6 +273,12 @@
       "options": {
         "video": "Audio e video (.mp4)",
         "audio": "Solo audio (.wav)"
+      }
+    },
+    "door_method": {
+      "options": {
+        "message": "Messaggio BPT OPEN_DOOR (senza chiamare)",
+        "dtmf": "Chiamata e codice DTMF"
       }
     }
   }

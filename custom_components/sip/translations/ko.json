@@ -68,7 +68,12 @@
           "codec_preference": "코덱 우선순위",
           "recording_format": "녹화 형식",
           "recording_folder": "녹화 폴더",
-          "recording_retention_days": "녹화 보관 기간(일)"
+          "recording_retention_days": "녹화 보관 기간(일)",
+          "door_target": "문 열기: 외부 스테이션 SIP 사용자",
+          "door_src_addr": "문 열기: 보내는 주소(16진수)",
+          "door_dst_addr": "문 열기: 문 주소(16진수)",
+          "door_method": "문 열기: 방식",
+          "door_dtmf": "문 열기: DTMF 대체 코드"
         },
         "data_description": {
           "notify_enabled": "Home Assistant 앱이 있는 모든 휴대폰에 받기·거절 버튼이 있는 높은 우선순위 알림을 보냅니다.",
@@ -77,7 +82,12 @@
           "codec_preference": "제공할 오디오 코덱과 순서를 선택합니다. 통화에서 한쪽 음성만 들리는 경우(예: G.722로 협상되는 FRITZ!Box) G.711 전용 프리셋을 선택하세요. 저장하면 계정이 다시 로드됩니다.",
           "recording_format": "통화 녹화 스위치가 켜져 있을 때의 자동 녹화 형식: 오디오와 비디오(.mp4) 또는 오디오만(.wav). 모든 통화는 첫 벨소리부터 끝날 때까지 녹화됩니다.",
           "recording_folder": "자동 녹화 폴더입니다. 상대 이름은 로컬 미디어 폴더 아래에 생성됩니다(예: intercom → /media/intercom). 녹화는 미디어에서 볼 수 있습니다.",
-          "recording_retention_days": "이보다 오래된 자동 녹화는 삭제됩니다(6시간마다 확인). 0이면 영구 보관합니다. 폴더의 다른 파일은 삭제되지 않습니다."
+          "recording_retention_days": "이보다 오래된 자동 녹화는 삭제됩니다(6시간마다 확인). 0이면 영구 보관합니다. 폴더의 다른 파일은 삭제되지 않습니다.",
+          "door_target": "OPEN_DOOR 명령을 보낼 SIP 사용자(외부 스테이션)입니다. BPT 시스템과 일치하면 기본값을 그대로 두세요.",
+          "door_src_addr": "비디오 도어폰 트래픽에 나타나는 보내는 쪽 BPT 주소입니다. 16진수, 예: 00e70100.",
+          "door_dst_addr": "문(외부 스테이션)의 BPT 주소입니다. 16진수, 예: 00e00000.",
+          "door_method": "키 버튼이 문을 여는 방식입니다. 메시지 = BPT OPEN_DOOR 명령(전화 없음); DTMF = 외부 스테이션에 전화해 코드 전송.",
+          "door_dtmf": "통화 중 보내는 DTMF 코드입니다. OPEN_DOOR 명령이 수락되지 않을 때 대체로 사용되며, DTMF 방식에서는 유일한 방법입니다. 비우면 대체 없음."
         }
       }
     }
@@ -155,6 +165,9 @@
       },
       "hangup": {
         "name": "전화 끊기"
+      },
+      "open_door": {
+        "name": "문 열기"
       }
     },
     "media_player": {
@@ -220,6 +233,24 @@
           "description": "전송할 DTMF 숫자 (예: 123#)."
         }
       }
+    },
+    "open_door": {
+      "name": "문 열기",
+      "description": "전화 없이 문을 엽니다(BPT OPEN_DOOR 명령).",
+      "fields": {
+        "src_addr": {
+          "name": "보내는 주소",
+          "description": "보내는 쪽 BPT 주소(16진수). 비우면 옵션 사용."
+        },
+        "dst_addr": {
+          "name": "문 주소",
+          "description": "문 BPT 주소(16진수). 비우면 옵션 사용."
+        },
+        "target": {
+          "name": "외부 스테이션",
+          "description": "외부 스테이션 SIP 사용자. 비우면 옵션 사용."
+        }
+      }
     }
   },
   "issues": {
@@ -242,6 +273,12 @@
       "options": {
         "video": "오디오와 비디오(.mp4)",
         "audio": "오디오만(.wav)"
+      }
+    },
+    "door_method": {
+      "options": {
+        "message": "BPT OPEN_DOOR 메시지(전화 없음)",
+        "dtmf": "전화 및 DTMF 코드"
       }
     }
   }

@@ -357,6 +357,9 @@ class SipClient:
         self._d_branch = ""
         self._d_cseq = 0
         self._invite_cseq = 0
+        # Out-of-dialog SIP MESSAGE (apriporta BPT e simili).
+        self._msg_cseq = 0
+        self._pending_messages: dict[str, dict] = {}
         self._outbound = False
         self._invite_auth_tried = False
         self._incoming_invite: sm.SipMessage | None = None
@@ -1995,6 +1998,133 @@ class SipClient:
             )
         )
 
+    # -- SIP MESSAGE fuori chiamata (apriporta BPT) ---------------------
+    def _build_message(self, ctx: dict) -> str:
+        cfg = self.config
+        disp = cfg.caller_id or cfg.username
+        body = ctx["body"]
+        return (
+            f"MESSAGE {ctx['uri']} SIP/2.0\r\n"
+            f"Via: SIP/2.0/UDP {self._local_ip}:{self._local_port};"
+            f"branch={ctx['branch']};rport\r\n"
+            "Max-Forwards: 70\r\n"
+            f'From: "{disp}" <sip:{cfg.username}@{cfg.domain}>;tag={ctx["tag"]}\r\n'
+            f"To: <{ctx['uri']}>\r\n"
+            f"Call-ID: {ctx['call_id']}\r\n"
+            f"CSeq: {ctx['cseq']} MESSAGE\r\n"
+            f"User-Agent: {USER_AGENT}\r\n"
+            f"{ctx['auth']}"
+            f"Content-Type: {ctx['content_type']}\r\n"
+            f"Content-Length: {len(body.encode('utf-8'))}\r\n\r\n"
+            f"{body}"
+        )
+
+    def send_message(
+        self,
+        to_user: str,
+        body: str,
+        content_type: str = "text/xml",
+        on_result: Callable[[bool, int], None] | None = None,
+    ) -> None:
+        """Invia un SIP MESSAGE fuori chiamata (gestisce il 401 con autenticazione).
+
+        ``to_user`` e' l'utente SIP destinatario (es. il posto esterno); il
+        corpo e il tipo di contenuto sono passati cosi' come sono. ``on_result``,
+        se dato, riceve (ok, codice) con la risposta finale.
+        """
+        if self._transport is None:
+            _LOGGER.warning("SIP MESSAGE ignored: not connected")
+            if on_result is not None:
+                on_result(False, 0)
+            return
+        self._msg_cseq += 1
+        ctx = {
+            "uri": f"sip:{to_user}@{self.config.domain}",
+            "body": body,
+            "content_type": content_type,
+            "call_id": sm.gen_call_id(self._local_ip),
+            "tag": sm.gen_tag(),
+            "branch": sm.gen_branch(),
+            "cseq": self._msg_cseq,
+            "auth": "",
+            "auth_tried": False,
+            "on_result": on_result,
+        }
+        self._pending_messages[ctx["call_id"]] = ctx
+        # Pulizia se non arriva risposta (il destinatario non c'e' o non risponde).
+        self._loop.call_later(10.0, self._expire_message, ctx["call_id"])
+        self._send_raw(self._build_message(ctx))
+
+    def _expire_message(self, call_id: str) -> None:
+        ctx = self._pending_messages.pop(call_id, None)
+        if ctx is not None:
+            _LOGGER.warning("SIP MESSAGE timed out (no response)")
+            cb = ctx.get("on_result")
+            if cb is not None:
+                cb(False, 0)
+
+    def _handle_message_response(self, m: sm.SipMessage) -> None:
+        ctx = self._pending_messages.get(m.header("Call-ID"))
+        if ctx is None:
+            return
+        if m.status_code in (401, 407) and not ctx["auth_tried"]:
+            ctx["auth_tried"] = True
+            proxy = m.status_code == 407
+            ch = m.header("Proxy-Authenticate" if proxy else "WWW-Authenticate")
+            realm = sm.auth_param(ch, "realm")
+            nonce = sm.auth_param(ch, "nonce")
+            qop = sm.auth_param(ch, "qop")
+            opaque = sm.auth_param(ch, "opaque")
+            nc = "00000001"
+            cnonce = sm.gen_random_hex(8)
+            auth_user = self.config.auth_username or self.config.username
+            resp = digest_response(
+                auth_user,
+                self.config.password,
+                realm,
+                "MESSAGE",
+                ctx["uri"],
+                nonce,
+                "auth" if qop else "",
+                nc,
+                cnonce,
+            )
+            ctx["cseq"] += 1
+            self._msg_cseq = max(self._msg_cseq, ctx["cseq"])
+            ctx["branch"] = sm.gen_branch()
+            ctx["auth"] = self._digest_auth_line(
+                proxy, auth_user, realm, nonce, ctx["uri"], resp, qop, nc, cnonce, opaque
+            )
+            self._send_raw(self._build_message(ctx))
+            return
+        if m.status_code < 200:
+            return
+        self._pending_messages.pop(m.header("Call-ID"), None)
+        ok = 200 <= m.status_code < 300
+        if ok:
+            _LOGGER.info("SIP MESSAGE accepted (%s)", m.status_code)
+        else:
+            _LOGGER.warning("SIP MESSAGE failed: %s %s", m.status_code, m.reason)
+        cb = ctx.get("on_result")
+        if cb is not None:
+            cb(ok, m.status_code)
+
+    def open_door(
+        self,
+        src_addr: str,
+        dst_addr: str,
+        to_user: str,
+        on_result: Callable[[bool, int], None] | None = None,
+    ) -> None:
+        """Apre la porta col comando BPT OPEN_DOOR, senza chiamare."""
+        body = (
+            "<BPT_COMMAND><COMMAND><type>OPEN_DOOR</type>"
+            f"<src_addr>{src_addr}</src_addr>"
+            f"<dst_addr>{dst_addr}</dst_addr>"
+            "</COMMAND></BPT_COMMAND>"
+        )
+        self.send_message(to_user, body, "text/xml", on_result)
+
     def send_dtmf(self, digits: str) -> None:
         if self.state != SipState.IN_CALL:
             _LOGGER.warning("DTMF ignored: not in call")
@@ -2234,5 +2364,7 @@ class SipClient:
                 self._handle_register_response(m)
             elif method == "INVITE":
                 self._handle_invite_response(m)
+            elif method == "MESSAGE":
+                self._handle_message_response(m)
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Error handling SIP packet (ignored)")

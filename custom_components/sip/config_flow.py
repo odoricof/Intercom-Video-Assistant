@@ -48,9 +48,20 @@ from .const import (
     DEFAULT_USE_OBSERVED_ADDRESS,
     CODEC_PREFERENCE_OPTIONS,
     DEFAULT_CODEC_PREFERENCE,
+    CONF_DOOR_DST_ADDR,
+    CONF_DOOR_DTMF,
+    CONF_DOOR_METHOD,
+    CONF_DOOR_SRC_ADDR,
+    CONF_DOOR_TARGET,
     CONF_RECORDING_FORMAT,
     CONF_RECORDING_FOLDER,
     CONF_RECORDING_RETENTION_DAYS,
+    DEFAULT_DOOR_DST_ADDR,
+    DEFAULT_DOOR_DTMF,
+    DEFAULT_DOOR_METHOD,
+    DEFAULT_DOOR_SRC_ADDR,
+    DEFAULT_DOOR_TARGET,
+    DOOR_METHOD_OPTIONS,
     DEFAULT_RECORDING_FORMAT,
     DEFAULT_RECORDING_FOLDER,
     DEFAULT_RECORDING_RETENTION_DAYS,
@@ -215,6 +226,32 @@ def _build_options_schema(
                     unit_of_measurement="d",
                 )
             ),
+            vol.Optional(
+                CONF_DOOR_TARGET,
+                default=defaults.get(CONF_DOOR_TARGET, DEFAULT_DOOR_TARGET),
+            ): cv.string,
+            vol.Optional(
+                CONF_DOOR_SRC_ADDR,
+                default=defaults.get(CONF_DOOR_SRC_ADDR, DEFAULT_DOOR_SRC_ADDR),
+            ): cv.string,
+            vol.Optional(
+                CONF_DOOR_DST_ADDR,
+                default=defaults.get(CONF_DOOR_DST_ADDR, DEFAULT_DOOR_DST_ADDR),
+            ): cv.string,
+            vol.Optional(
+                CONF_DOOR_METHOD,
+                default=defaults.get(CONF_DOOR_METHOD, DEFAULT_DOOR_METHOD),
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(DOOR_METHOD_OPTIONS),
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_DOOR_METHOD,
+                )
+            ),
+            vol.Optional(
+                CONF_DOOR_DTMF,
+                default=defaults.get(CONF_DOOR_DTMF, DEFAULT_DOOR_DTMF),
+            ): cv.string,
         }
     )
 
